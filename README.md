@@ -17,3 +17,9 @@ DripDrop transfer, imports a Heritage version, plans synchronization and
 copies verified bytes while retaining previous versions. Next: native test,
 persisted sync baseline, conflict UI, safe path adapter and authenticated
 peer transport.
+
+`plan_checkpoints` consumes three validated Heritage checkpoints and computes
+an offline plan after reconstruction. It rejects corrupt or incomplete
+snapshots; authentication, common-root identity and completeness remain
+caller responsibilities. No actual filesystem restart or sync application
+is claimed. Heritage dependency is pinned to the checkpoint implementation.

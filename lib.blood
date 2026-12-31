@@ -114,3 +114,34 @@ test "three-project offline interoperability: resume, store and synchronize" {
     assert plan(base, heritage.current(a), heritage.current(b), true)?[0].action == .Unchanged
     assert heritage.read_version(b, "shared/note.txt", 1)? == b"old"
 }
+
+// Recovery path for saved Heritage catalogs. The caller must still
+// authenticate all three checkpoints and identify the same sync root.
+// A valid checksum is not an authentication or completeness proof.
+pub fn plan_checkpoints(base: str, local: str, remote: str, complete: bool) -> Vec<Decision> fails { Error, heritage.Error } {
+    if !complete { fail Error.IncompleteSnapshot }
+    let baseline = heritage.reopen(base)?
+    let left = heritage.reopen(local)?
+    let right = heritage.reopen(remote)?
+    plan(heritage.current(baseline), heritage.current(left), heritage.current(right), true)?
+}
+
+test "checkpoint consumer resumes three-way planning after reconstruction" {
+    let a = heritage.new_vault()
+    heritage.put(mut a,"shared/note.txt",b"old",0)?
+    let base = heritage.checkpoint(a)
+    let left = heritage.reopen(base)?
+    let right = heritage.reopen(base)?
+    heritage.put(mut left,"shared/note.txt",b"updated",1)?
+    let p = plan_checkpoints(base,heritage.checkpoint(left),heritage.checkpoint(right),true)?
+    assert p.len() == 1 && p[0].action == .Push
+    heritage.put(mut right,"shared/note.txt",b"other",1)?
+    assert plan_checkpoints(base,heritage.checkpoint(left),heritage.checkpoint(right),true)?[0].action == .Conflict
+}
+test "checkpoint consumer rejects corrupted or incomplete snapshots" {
+    let empty = heritage.checkpoint(heritage.new_vault())
+    let invalid: Option<Vec<Decision>> = try plan_checkpoints(empty,empty,"not a checkpoint",true)
+    assert invalid.is_none()
+    let incomplete: Option<Vec<Decision>> = try plan_checkpoints(empty,empty,empty,false)
+    assert incomplete.is_none()
+}

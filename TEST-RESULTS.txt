@@ -1,7 +1,6 @@
-Blood 0.0.27 (#b574eb11, store vintage #b6a0044a)
-Combined workspace blood check: ok
-Combined workspace blood lint: 0 findings
-Combined VM suite: 22 passed, 0 failed (6 tests in bloodline).
-Workspace dependency sources: pinned upstream HTML v0.0.27, tested sibling libraries.
-Native executable lane not available: missing Clang 16+.
-No real peer network, production deployment or storage durability claims.
+Blood 0.0.27 (#b574eb11)
+Bloodline check: ok
+Bloodline lint: 0 findings
+Bloodline VM: 8 passed, 0 failed, 0 refused (6 existing, 2 new).
+Local workspace tested exact published Heritage and DripDrop source; package manifest pins those revisions.
+Native filesystem and transport acceptance not run.
