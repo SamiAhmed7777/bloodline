@@ -8,7 +8,7 @@ These independent applications target Blood 0.0.27 and share reviewed libraries 
 | --- | --- | --- |
 | [Smear](https://github.com/SamiAhmed7777/smear) | Static-first CMS, revision-aware pages and HTML export using the upstream html package | Native CLI acceptance; durable database, authenticated editor, themes and web UI |
 | [DripDrop](https://github.com/SamiAhmed7777/dripdrop) | Resumable bounded transfer verification | Authenticated transport, disk-backed resume, independent sender/receiver integration |
-| [Heritage](https://github.com/SamiAhmed7777/heritage) | Immutable versions, deduplicated verified content, restore | Durable atomic storage, crash recovery, permissions and encryption |
+| [Heritage](https://github.com/SamiAhmed7777/heritage) | Immutable versions, deduplicated verified content, restore, validated versioned checkpoints | Native atomic checkpoint acceptance; crash/power-loss recovery, permissions and encryption |
 | [Bloodline](https://github.com/SamiAhmed7777/bloodline) | Three-way synchronization plans, explicit conflict/deletion review | Durable state, real two-directory sync, atomic apply and rollback, private family sharing |
 
 The first workspace check and lint passed, with 22 VM tests across these projects, including an offline interoperation test. Native executable acceptance was blocked by an unavailable Clang 16+ environment; no network service or production storage is represented as complete.
@@ -57,3 +57,7 @@ Seven separate public repositories, 21 passing VM tests and zero lint findings, 
 ## Additional application backlog
 
 Do not create placeholder repositories; implement tested domain functionality first and review existing Blood packages before each commit. Names are provisional pending conflict checks: Transfusion (deployment orchestration), Hemoglobin (durable job queue rather than duplicate BloodFlow graph scheduler), Incision (API acceptance testing using existing HTTP and verify packages), Blueprint (application scaffolding and SDK integration rather than duplicating Blood's project creation or OpenAPI features), Lifeblood (CRM), Instinct (authorized read-only computer inventory/administration first), Gather (community forum), Keepsake (photo catalog backed by Heritage), and shared identity (authorization integration over established upstream auth primitives, not custom authentication crypto).
+
+## Checkpoint milestone
+
+[Heritage checkpoint implementation](https://github.com/SamiAhmed7777/heritage/commit/e1aa21b7cce166adf9b8557f1b2a135a61e73f9a) now exports and reopens full version history and deduplicated binary content. Checksums, blob sizes, paths and contiguous revisions are validated; invalid or unreferenced data is rejected. Six Heritage VM tests passed (four prior, two new), check and lint passed. A single-writer file adapter uses upstream atomic rename and bounded no-follow reads. Its MemFs test compiles but native acceptance remains blocked by missing Clang 16+; real restart and fsync/power-loss behavior remain unverified. Next: run native test, add a Bloodline consumer and verify real two-directory restart/recovery.
