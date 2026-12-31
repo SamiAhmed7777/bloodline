@@ -38,3 +38,22 @@ All six projects below now contain native Blood application cores, 19 passing VM
 - Compiler check, lint, VM tests, negative-path tests, and native executable acceptance when tooling is available.
 - Reproducible dependency versions and independent real consumer integration when applicable.
 - Never claim production readiness solely from mocked or in-memory tests.
+
+
+## Third wave: published application cores
+
+Seven separate public repositories, 21 passing VM tests and zero lint findings, source verified against published commits. All are early application-specific libraries; no production use or live service acceptance.
+
+| Project | Implemented | Next |
+| --- | --- | --- |
+| [SpeakWithHonor](https://github.com/SamiAhmed7777/speakwithhonor) | Ordered conversation history, membership checks, cursor pagination, idempotent retry | Secure authenticated transport, persistence, reviewed encryption |
+| [OnMySacredHonor](https://github.com/SamiAhmed7777/onmysacredhonor) | Experimental AES-GCM record envelope via upstream crypto; synthetic inputs only | Vetted cryptographic provider, KDF, key lifecycle, durable unique nonces, audit; never use real credentials yet |
+| [Vessel](https://github.com/SamiAhmed7777/vessel) | Segment-prefix API route selection | Use existing HTTP/TLS package for proxy implementation |
+| [Volume](https://github.com/SamiAhmed7777/volume) | Double-entry journal, balances, idempotency and reversal | Durable ledger, reporting, audit |
+| [Slides](https://github.com/SamiAhmed7777/slides) | Revision-aware notes and search | Upstream markdown, Heritage and Bloodline integration |
+| [Paper Plane](https://github.com/SamiAhmed7777/paper-plane) | Mail draft and outbox state transitions | Standards-based mail transport and explicit send authorization |
+| [Blood Bible](https://github.com/SamiAhmed7777/blood-bible) | Scripture import, exact lookup, passage validation and search; public-domain sample verse | Full authorized corpus import and completeness audit, accessible offline reader, bookmarks and cross-references |
+
+## Additional application backlog
+
+Do not create placeholder repositories; implement tested domain functionality first and review existing Blood packages before each commit. Names are provisional pending conflict checks: Transfusion (deployment orchestration), Hemoglobin (durable job queue rather than duplicate BloodFlow graph scheduler), Incision (API acceptance testing using existing HTTP and verify packages), Blueprint (application scaffolding and SDK integration rather than duplicating Blood's project creation or OpenAPI features), Lifeblood (CRM), Instinct (authorized read-only computer inventory/administration first), Gather (community forum), Keepsake (photo catalog backed by Heritage), and shared identity (authorization integration over established upstream auth primitives, not custom authentication crypto).
