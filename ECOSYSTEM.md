@@ -13,16 +13,23 @@ These independent applications target Blood 0.0.27 and share reviewed libraries 
 
 The first workspace check and lint passed, with 22 VM tests across these projects, including an offline interoperation test. Native executable acceptance was blocked by an unavailable Clang 16+ environment; no network service or production storage is represented as complete.
 
-## Next separate repositories
+## Implemented second-wave application cores
 
-Each project must verify existing upstream Blood packages and current ecosystem implementations before its first code commit. Do not create a README-only repository.
+All six projects below now contain native Blood application cores, 19 passing VM tests in total, and zero lint findings. Their first public main-branch commits and files were verified. Each project still needs the next acceptance gate below; these are not finished user-facing services.
 
-1. **Know Yourself** — Registry and searchable knowledge catalog; reuse upstream JSON, HTTP and persistent database functionality. Demonstrate publishing & querying immutable artifact metadata, with integrity validation.
-2. **Pulse** — Service monitoring application, not a replacement for the existing metrics library. Demonstrate health checks, incident transition, recovery and bounded history.
-3. **BloodFlow** — Automation and task orchestration. Demonstrate dependency scheduling, cycle rejection, cancellation and retry limits with deterministic tests.
-4. **BloodStream** — Media library and streaming application. Reuse existing HTTP and byte facilities; demonstrate range-safe streaming and metadata lookup against authorized local media.
-5. **BloodCart** — Commerce application integrating existing Blood Pay and wallet APIs rather than duplicating them. Demonstrate inventory, a deterministic checkout and idempotent order state transitions with no real funds.
-6. **BloodCell** — Spreadsheet engine/application. Demonstrate typed cells, formula dependency resolution, cycle detection and safe import/export with actual fixtures.
+1. **[Know Yourself](https://github.com/SamiAhmed7777/know-yourself)** — Registry and searchable knowledge catalog; reuse upstream JSON, HTTP and persistent database functionality. Demonstrate publishing & querying immutable artifact metadata, with integrity validation.
+2. **[Pulse](https://github.com/SamiAhmed7777/pulse)** — Service monitoring application, not a replacement for the existing metrics library. Demonstrate health checks, incident transition, recovery and bounded history.
+3. **[BloodFlow](https://github.com/SamiAhmed7777/bloodflow)** — Automation and task orchestration. Demonstrate dependency scheduling, cycle rejection, cancellation and retry limits with deterministic tests.
+4. **[BloodStream](https://github.com/SamiAhmed7777/bloodstream)** — Media library and streaming application. Reuse existing HTTP and byte facilities; demonstrate range-safe streaming and metadata lookup against authorized local media.
+5. **[BloodCart](https://github.com/SamiAhmed7777/bloodcart)** — Commerce application integrating existing Blood Pay and wallet APIs rather than duplicating them. Demonstrate inventory, a deterministic checkout and idempotent order state transitions with no real funds.
+6. **[BloodCell](https://github.com/SamiAhmed7777/bloodcell)** — Spreadsheet engine/application. Demonstrate typed cells, formula dependency resolution, cycle detection and safe import/export with actual fixtures.
+
+## Next implementation cycle
+
+- Persist state with upstream database and filesystem facilities; prove restart recovery.
+- Add real consumer examples and native executable acceptance.
+- BloodCart must bind settlement to Blood Pay invoices and the correct asset before fulfillment; never accept a mock confirmation as real payment.
+- Build real HTTP and UI integrations using upstream libraries, then conduct end-to-end tests. No live services are implied by the current deterministic tests.
 
 ## Completion gates
 
