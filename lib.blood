@@ -1,0 +1,116 @@
+namespace bloodline
+@derive(Copy, Eq, Show)
+pub enum Action { Unchanged, Push, Pull, Conflict, ReviewLocalDeletion, ReviewRemoteDeletion }
+@derive(Eq)
+pub struct Decision {
+    pub path: str
+    pub action: Action
+}
+@derive(Copy, Eq, Show)
+pub enum Error { IncompleteSnapshot, InvalidRecord, DuplicatePath, Limit }
+priv fn validate_set(records: [heritage.Record]) -> () fails { Error } {
+    if records.len() > 1024 { fail .Limit }
+    for i in 0..records.len() {
+        let r = records[i]
+        if !heritage.valid_path(r.path) || !dripdrop.valid_digest(r.digest) || r.size > dripdrop.MAX_FILE || r.version == 0 { fail .InvalidRecord }
+        for j in 0..i { if records[j].path == r.path { fail .DuplicatePath } }
+    }
+}
+priv fn lookup(records: [heritage.Record], path: str) -> Option<heritage.Record> {
+    for r in records { if r.path == path { return .Some(r.clone()) } }
+    .None
+}
+priv fn equal_content(a: Option<heritage.Record>, b: Option<heritage.Record>) -> bool {
+    match a {
+        .Some(x) => match b { .Some(y) => x.digest == y.digest && x.size == y.size, .None => false },
+        .None => b.is_none(),
+    }
+}
+priv fn classify(base: Option<heritage.Record>, local: Option<heritage.Record>, remote: Option<heritage.Record>) -> Action {
+    if equal_content(local, remote) { return .Unchanged }
+    if equal_content(local, base) {
+        if remote.is_none() { return .ReviewLocalDeletion }
+        return .Pull
+    }
+    if equal_content(remote, base) {
+        if local.is_none() { return .ReviewRemoteDeletion }
+        return .Push
+    }
+    .Conflict
+}
+priv fn add_paths(mut paths: Vec<str>, records: [heritage.Record]) {
+    for r in records {
+        let found = for p in paths { if p == r.path { break true } } else { false }
+        if !found { paths.push(r.path.clone()) }
+    }
+}
+// The common ancestor and all present records must come from authenticated,
+// complete snapshots of exactly the same sync root. Incomplete snapshots
+// may not infer deletions. No writes, remote execution or deletions occur here.
+pub fn plan(base: [heritage.Record], local: [heritage.Record], remote: [heritage.Record], complete: bool) -> Vec<Decision> fails { Error } {
+    if !complete { fail .IncompleteSnapshot }
+    validate_set(base)?
+    validate_set(local)?
+    validate_set(remote)?
+    let paths: Vec<str> = Vec.with_capacity(base.len()+local.len()+remote.len())
+    add_paths(mut paths, base)
+    add_paths(mut paths, local)
+    add_paths(mut paths, remote)
+    let out: Vec<Decision> = Vec.with_capacity(paths.len())
+    for path in paths {
+        out.push(Decision { path: path.clone(), action: classify(lookup(base, path), lookup(local, path), lookup(remote, path)) })
+    }
+    out
+}
+priv fn record(path: str, value: [u8], version: u64) -> heritage.Record {
+    heritage.Record { path: path.clone(), digest: dripdrop.digest(value), size: value.len(), version: version }
+}
+test "equal content ignores device-specific version numbers" {
+    let x = record("a", b"same", 1)
+    let y = record("a", b"same", 9)
+    let p = plan([], [move x], [move y], true)?
+    assert p[0].action == .Unchanged
+}
+test "one-sided changes choose push and pull" {
+    let b = record("a", b"old", 1)
+    let n = record("a", b"new", 2)
+    assert plan([b.clone()], [n.clone()], [b.clone()], true)?[0].action == .Push
+    assert plan([b.clone()], [b.clone()], [n.clone()], true)?[0].action == .Pull
+}
+test "both edits and conflicting concurrent creation require review" {
+    let b = record("a", b"old", 1)
+    let l = record("a", b"left", 2)
+    let r = record("a", b"right", 2)
+    assert plan([b.clone()], [l.clone()], [r.clone()], true)?[0].action == .Conflict
+    assert plan([], [l.clone()], [r.clone()], true)?[0].action == .Conflict
+    assert plan([b.clone()], [], [r.clone()], true)?[0].action == .Conflict
+}
+test "deletion is only a review recommendation" {
+    let b = record("a", b"old", 1)
+    assert plan([b.clone()], [], [b.clone()], true)?[0].action == .ReviewRemoteDeletion
+    assert plan([b.clone()], [b.clone()], [], true)?[0].action == .ReviewLocalDeletion
+    assert (try plan([b.clone()], [], [b.clone()], false)).is_err()
+}
+test "malformed or duplicate snapshots fail closed" {
+    let b = record("a", b"old", 1)
+    assert (try plan([], [b.clone(), b.clone()], [], true)).is_err()
+    let bad = record("../escape", b"old", 1)
+    assert (try plan([], [move bad], [], true)).is_err()
+}
+test "three-project offline interoperability: resume, store and synchronize" {
+    let a = heritage.new_vault()
+    heritage.put(mut a, "shared/note.txt", b"old", 0)?
+    let base = heritage.current(a)
+    let b = heritage.new_vault()
+    heritage.put(mut b, "shared/note.txt", b"old", 0)?
+    let receiver = dripdrop.resume(move dripdrop.create_manifest(b"updated", 3)?, b"upd")?
+    dripdrop.append(mut receiver, 1, b"ate")?
+    dripdrop.append(mut receiver, 2, b"d")?
+    heritage.import_verified(mut a, "shared/note.txt", move receiver, 1)?
+    let p = plan(base, heritage.current(a), heritage.current(b), true)?
+    assert p.len() == 1 && p[0].action == .Push
+    let payload = heritage.read_version(a, "shared/note.txt", 2)?
+    heritage.put(mut b, "shared/note.txt", payload, 1)?
+    assert plan(base, heritage.current(a), heritage.current(b), true)?[0].action == .Unchanged
+    assert heritage.read_version(b, "shared/note.txt", 1)? == b"old"
+}
