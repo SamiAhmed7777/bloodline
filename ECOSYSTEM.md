@@ -21,14 +21,14 @@ All six projects below now contain native Blood application cores, 19 passing VM
 2. **[Pulse](https://github.com/SamiAhmed7777/pulse)** — Service monitoring application, not a replacement for the existing metrics library. Demonstrate health checks, incident transition, recovery and bounded history.
 3. **[BloodFlow](https://github.com/SamiAhmed7777/bloodflow)** — Automation and task orchestration. Demonstrate dependency scheduling, cycle rejection, cancellation and retry limits with deterministic tests.
 4. **[BloodStream](https://github.com/SamiAhmed7777/bloodstream)** — Media library and streaming application. Reuse existing HTTP and byte facilities; demonstrate range-safe streaming and metadata lookup against authorized local media.
-5. **[BloodCart](https://github.com/SamiAhmed7777/bloodcart)** — Commerce application integrating existing Blood Pay and wallet APIs rather than duplicating them. Demonstrate inventory, a deterministic checkout and idempotent order state transitions with no real funds.
+5. **[Infuse Me](https://github.com/SamiAhmed7777/infuse-me)** — Commerce application integrating existing Blood Pay and wallet APIs rather than duplicating them. Implemented atomic multi-item inventory reservation, locked quotes, idempotent orders, unique invoice binding and current-snapshot Blood Pay assessment (8 application and 5 upstream VM tests passed). No actual wallets, funds or fulfillment.
 6. **[BloodCell](https://github.com/SamiAhmed7777/bloodcell)** — Spreadsheet engine/application. Demonstrate typed cells, formula dependency resolution, cycle detection and safe import/export with actual fixtures.
 
 ## Next implementation cycle
 
 - Persist state with upstream database and filesystem facilities; prove restart recovery.
 - Add real consumer examples and native executable acceptance.
-- BloodCart must bind settlement to Blood Pay invoices and the correct asset before fulfillment; never accept a mock confirmation as real payment.
+- Infuse Me now binds immutable invoices to the order's currency, amount, unique receiving address and confirmation threshold using Blood Pay. Next: durable address uniqueness, authenticated chain snapshots, persistence and fulfillment acceptance. Never accept a mock confirmation as real payment.
 - Build real HTTP and UI integrations using upstream libraries, then conduct end-to-end tests. No live services are implied by the current deterministic tests.
 
 ## Completion gates
