@@ -121,4 +121,31 @@ handles native acceptance in the existing bounded queue, not duplicate jobs.
 
 - [BloodCell PR #1](https://github.com/SamiAhmed7777/bloodcell/pull/1), head `c3474b1c86162f287d05b1608b3e81a6f684b826`: formula-preserving rectangular workbook snapshot, Heritage backup/reopen, strict numeric CSV with upstream csv, value-only export. Five authored tests (unrun); real process restart and native compiler acceptance pending.
 - [Pulse PR #1](https://github.com/SamiAhmed7777/pulse/pull/1), head `d6a8d4e3185c9a8e13acff64d082fe5e800f8780`: validated monitor checkpoints and Heritage revisions preserve incident and recovery streaks. Four authored tests (unrun); an independent bounded Python reference model explored 20,654 transitions, not Blood test evidence. Native/compiler and real process restart pending. Veins keeps its previously reviewed Pulse revision until these gates pass.
-- TrumpetGit is the user-approved name for the Git hosting application. Its symbol must be an elephant. The actual logo and implementation remain to be produced; do not rename existing Git/Gitea repositories or recreate upstream protocol machinery.
+- TrumpetGit is the user-approved name for the Git hosting application. Its symbol must be an elephant. The custom logo remains open. First source candidate [TrumpetGit](applications/trumpetgit/README.md) uses official pinned Git and HTML packages for bounded local first-parent history and static escaped HTML report with elephant glyph, plus a Blood-native repository/issue/pull/review policy core. Nine Blood tests authored, unrun. Independent Python fixture-only preparation passed (two synthetic commits, one empty repository; compiled TrumpetGit NOT run). No hosting/authentication or remote Git transport claimed. Do not rename existing Git/Gitea repositories or recreate upstream protocol machinery.
+
+
+## TrumpetGit — full independent Git forge (Sami's clarified scope)
+
+TrumpetGit targets a complete self-hosted, Git-compatible software forge,
+not a local viewer alone, a Gitea skin, or a visually identical interface
+of an existing proprietary service. Use existing Git plumbing and standard
+transport protocols, with an original Blood application/control plane.
+
+| Stage | Functional requirements / acceptance |
+|---|---|
+| Foundation | Real Git repository creation, browsing, clone/fetch/push, branches, tags, commit views, diffs, releases, hosting-compatible bare repositories; proven with standard Git clients on isolated fixtures |
+| Identity and permissions | Established authentication/session/SSH-key primitives, repository visibility, teams/orgs, scoped roles, audit; independently exercised unauthorized access denial and revoke |
+| Collaboration | Issues, comments, labels, milestones, assignments, discussions, pull requests, review threads, conflict reporting, branch protection, approved atomic merge, rules pinned to current refs |
+| Automation and integrations | CI status integration, isolated user-authorized runner model, webhooks, API tokens with scope and revocation, release artifacts and Microfilm/Hemoglobin interoperability; no untrusted autonomous command execution |
+| Operations | Durable data using upstream DB, Git-aware backups and restore, migration/import/export, bounded requests, accessibility, logs, reproducible self-hosted package, Linux/Windows acceptance |
+| Release gates | Actual HTTP/SSH interoperability, permission tests across repositories, review/merge race handling, crash recovery, documented limitations, independent review, no-cost local acceptance before any deployment |
+
+Initial implementation: bounded read-only report and private-by-default
+repository membership, issue state, pull request base/head identity,
+generation-bound review and stale/downgraded/self-approval rejection.
+Nine authored tests: four report tests, five forge policy tests. All unrun
+in the authoring environment. The fixture-only independent Git test passed;
+no Blood compiler/server/authentication or data persistence has been proven.
+The pure policy core trusts actor/ref observations from a future vetted
+server adapter and is not by itself an auth system or merge authorization.
+Do not create duplicate servers or mutate the user's existing Gitea.
