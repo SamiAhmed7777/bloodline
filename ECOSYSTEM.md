@@ -75,9 +75,10 @@ See [native acceptance queue](NATIVE-ACCEPTANCE.md) for the exact-source test ma
 
 ## Application expansion — Sami's December 31 direction
 
-Only **Hemoglobin** (application marketplace) and **Veins** (self-hosted cloud
-application) are newly approved names. Use functional titles for all other
-new work; do not rename published projects without approval. The former
+Newly approved names: **Hemoglobin** (application marketplace), **Veins**
+(self-hosted cloud application), **Microfilm** (package registry UI), and
+**Heart** (shared desktop GUI framework/application shell). Use functional
+titles for all other new work; do not rename published projects without approval. The former
 provisional Hemoglobin job queue name is retired. Keep the existing crypto
 roadmap and recovery priorities.
 
@@ -86,9 +87,9 @@ roadmap and recovery priorities.
 | Hemoglobin — application marketplace | Know Yourself immutable registry; upstream package tooling | Curated platform-specific exact-release selection, signature review and verified no-install fixture |
 | Veins — cloud application | BloodFlow, Pulse, Heritage, Bloodline; existing deployment backlog | Offline capacity admission and dependency plan; isolated local simulation, no provider billing |
 | Web browser | Vetted existing browser engine via approved platform integration, upstream UI/HTTP; no duplicate engine | Accessible local HTML navigation and history; no unreviewed privileged bridge |
-| Desktop UI integration | Upstream ui, ui.app, tui; don't create a competing widget toolkit | Reusable application shell and keyboard/screen-reader-tested sample on Windows |
+| Heart — desktop UI integration | Upstream ui, ui.app, tui; don't create a competing widget toolkit | Reusable application shell and keyboard/screen-reader-tested sample on Windows |
 | Development environment | blood-dev-environment, upstream LSP/compiler/editor integration | Local project open, check/test diagnostics and accessibility |
-| Package registry UI | Know Yourself and official blood pkg; no competing package protocols | Search published immutable test artifacts and verify pinned release |
+| Microfilm — package registry UI | Know Yourself and official blood pkg; no competing package protocols | Search published immutable test artifacts and verify pinned release |
 | Document editor | Smear/Slides and Heritage; upstream HTML/Markdown | Edit, save, reopen and export a local document without losing revisions |
 | Spreadsheet | BloodCell | Durable typed workbook, dependency recalculation, save/reopen and CSV |
 | System monitoring | Pulse | Bounded local observation and durable incident recovery |
