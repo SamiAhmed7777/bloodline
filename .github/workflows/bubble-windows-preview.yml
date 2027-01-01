@@ -5,18 +5,44 @@ on:
     paths:
       - 'applications/bubble/**'
       - '.github/workflows/bubble-windows-preview.yml'
+  pull_request:
+    branches: [feat/bubble-windows-preview]
+    paths:
+      - 'applications/bubble/**'
+      - '.github/workflows/bubble-windows-preview.yml'
 permissions:
   contents: read
 jobs:
   windows-x64:
     runs-on: windows-latest
-    timeout-minutes: 12
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
-      - name: Navigation policy tests
+      - name: Checkout pinned shared verifier source
+        uses: actions/checkout@v4
+        with:
+          repository: SamiAhmed7777/triangles_v5
+          ref: 51595421e86dfb6421879b15807154b7e5b29998
+          path: verifier-source
+          persist-credentials: false
+          sparse-checkout: contrib/tri-update-verifier
+      - name: Prepare Bubble-specific verifier
+        shell: pwsh
+        run: |
+          python applications/bubble/tools/prepare_verifier.py verifier-source bubble-verifier
+      - name: Build pinned TUF verifier (production transport only)
+        run: cargo build --manifest-path bubble-verifier/Cargo.toml --locked --release
+      - name: Verify wrong product fails closed
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Continue'
+          $out = & ./bubble-verifier/target/release/tri-update-verifier.exe check --product triangles_v5 --platform windows-x64 --package portable-zip --installed 0.1.1 --high-water 0.1.1
+          if ($LASTEXITCODE -eq 0 -or ($out | ConvertFrom-Json).ok -ne $false -or $out -notmatch 'unsupported Bubble product') { throw 'Wrong product scope was not rejected' }
+          $global:LASTEXITCODE = 0
+      - name: Navigation and update policy tests
         run: dotnet run --project applications/bubble/Bubble.Tests -c Release
       - name: Publish Windows x64 preview
         run: dotnet publish applications/bubble/Bubble -c Release -r win-x64 --self-contained true -o bubble-publish
@@ -25,6 +51,7 @@ jobs:
         run: |
           if (!(Test-Path bubble-publish/Bubble.exe)) { throw "Missing Bubble.exe" }
           if (!(Test-Path bubble-publish/Microsoft.Web.WebView2.WinForms.dll)) { throw "Missing WebView2 WinForms" }
+          Copy-Item bubble-verifier/target/release/tri-update-verifier.exe bubble-publish/Bubble.UpdateVerifier.exe
           Copy-Item applications/bubble/README.md bubble-publish/README.md
       - uses: actions/upload-artifact@v4
         with:
