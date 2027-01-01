@@ -87,7 +87,7 @@ roadmap and recovery priorities.
 | --- | --- | --- |
 | Hemoglobin — application marketplace | Know Yourself immutable registry; upstream package tooling | Curated platform-specific exact-release selection, signature review and verified no-install fixture |
 | Veins — cloud application | BloodFlow, Pulse, Heritage, Bloodline; existing deployment backlog | Offline capacity admission and dependency plan; isolated local simulation, no provider billing |
-| Web browser | Vetted existing browser engine via approved platform integration, upstream UI/HTTP; no duplicate engine | Accessible local HTML navigation and history; no unreviewed privileged bridge |
+| Bubble — web browser (working name) | Chromium engine via reviewed maintained embedding integration, Blood application shell and original UI; no duplicate engine | Accessible local navigation/history, sandboxed web content, standard Chromium extension compatibility; separately verify permitted Chrome Web Store installation before claiming it |
 | Heart — desktop UI integration | Upstream ui, ui.app, tui; don't create a competing widget toolkit | Reusable application shell and keyboard/screen-reader-tested sample on Windows |
 | Development environment | blood-dev-environment, upstream LSP/compiler/editor integration | Local project open, check/test diagnostics and accessibility |
 | Microfilm — package registry UI | Know Yourself and official blood pkg; no competing package protocols | Search published immutable test artifacts and verify pinned release |
@@ -149,3 +149,7 @@ no Blood compiler/server/authentication or data persistence has been proven.
 The pure policy core trusts actor/ref observations from a future vetted
 server adapter and is not by itself an auth system or merge authorization.
 Do not create duplicate servers or mutate the user's existing Gitea.
+
+## Bubble browser proposal
+
+Working name proposed by Sami: **Bubble**. Build an original Blood-based browser application using a maintained Chromium-compatible browser engine rather than rewriting the rendering and JavaScript engines. Blood should own the application shell, navigation, tabs, bookmarks/history, settings and ecosystem integration. Use established Chromium security boundaries and extension architecture rather than custom privileged extension bridges. Chrome Web Store access and extension installation are explicit compatibility goals, not guaranteed; verify upstream embedding support, relevant store terms, supported extension APIs, install/update and permission consent on disposable local fixtures before claiming compatibility. No exact Chrome UI clone, no protected artwork, no paid engine or service, no unsafe sandbox bypass, no production deployment. No browser source implementation started yet.
