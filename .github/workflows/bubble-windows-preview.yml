@@ -6,7 +6,7 @@ on:
       - 'applications/bubble/**'
       - '.github/workflows/bubble-windows-preview.yml'
   pull_request:
-    branches: [feat/bubble-windows-preview]
+    branches: [feat/bubble-windows-preview, feat/bubble-updater-preview]
     paths:
       - 'applications/bubble/**'
       - '.github/workflows/bubble-windows-preview.yml'
@@ -42,7 +42,7 @@ jobs:
           $out = & ./bubble-verifier/target/release/tri-update-verifier.exe check --product triangles_v5 --platform windows-x64 --package portable-zip --installed 0.1.1 --high-water 0.1.1
           if ($LASTEXITCODE -eq 0 -or ($out | ConvertFrom-Json).ok -ne $false -or $out -notmatch 'unsupported Bubble product') { throw 'Wrong product scope was not rejected' }
           $global:LASTEXITCODE = 0
-      - name: Navigation and update policy tests
+      - name: Navigation, update and daily browser policy tests
         run: dotnet run --project applications/bubble/Bubble.Tests -c Release
       - name: Publish Windows x64 preview
         run: dotnet publish applications/bubble/Bubble -c Release -r win-x64 --self-contained true -o bubble-publish
