@@ -8,10 +8,11 @@
     <Nullable>enable</Nullable>
     <AssemblyName>Bubble</AssemblyName>
     <RootNamespace>Bubble</RootNamespace>
-    <Version>0.1.0-preview.1</Version>
+    <Version>0.1.1-preview.1</Version>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
   </PropertyGroup>
   <ItemGroup>
+    <EmbeddedResource Include="UpdateRoot.json" LogicalName="Bubble.UpdateRoot.json" Condition="Exists('UpdateRoot.json')" />
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4443.33" />
   </ItemGroup>
 </Project>

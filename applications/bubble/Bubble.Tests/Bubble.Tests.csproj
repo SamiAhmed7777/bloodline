@@ -7,5 +7,6 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../Bubble/NavigationPolicy.cs" Link="NavigationPolicy.cs" />
+    <Compile Include="../Bubble/UpdatePolicy.cs" Link="UpdatePolicy.cs" />
   </ItemGroup>
 </Project>
