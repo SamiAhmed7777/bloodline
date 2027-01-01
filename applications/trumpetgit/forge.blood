@@ -86,6 +86,14 @@ pub fn grant(mut f: Forge,repo: u64,actor: str,user: str,access: Role) -> () fai
     if !slug(user) || user == actor { fail .Invalid }
     for i in 0..f.members.len() {
         if f.members[i].repo == repo && f.members[i].user == user {
+            if f.members[i].role == .Maintainer && access != .Maintainer {
+                // A later role upgrade must not resurrect approvals granted
+                // before the permission was downgraded.
+                for j in 0..f.reviews.len() {
+                    let review = f.reviews[j]
+                    if review.reviewer == user && f.pulls[review.pull].repo == repo { f.reviews[j].generation = 0 }
+                }
+            }
             f.members[i].role = access
             return
         }
@@ -233,6 +241,8 @@ test "changes requested block, role downgrade removes prior approval" {
     review(mut f,repo,id,"carol",a(),c(),.Approve)?
     assert review_gate(f,repo,id,"alice",a(),c())?
     grant(mut f,repo,"alice","carol",.Reader)?
+    assert !review_gate(f,repo,id,"alice",a(),c())?
+    grant(mut f,repo,"alice","carol",.Maintainer)?
     assert !review_gate(f,repo,id,"alice",a(),c())?
 }
 test "closed or reopened pull never inherits old approvals" {
