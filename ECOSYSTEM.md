@@ -101,8 +101,12 @@ roadmap and recovery priorities.
 | Accessibility suite | SamiOSK and SamiType; upstream UI | Non-invasive keyboard navigation and accessible local sample; no modification to existing private project access |
 
 First source candidates under [applications/](applications/README.md):
-Hemoglobin and Veins. Each has three new integration test blocks (not run
-in this environment). Both use pinned existing dependencies. Staged packages
+Hemoglobin, Veins, Microfilm, and Heart (plus the separate Heart demo).
+Twelve authored test blocks: 3+3+4+1+1, not run in this environment.
+Microfilm reuses Know Yourself for exact package metadata and content checks;
+Heart uses the official Blood v0.0.27 native UI toolkit, not a new rendering
+system. Microfilm CLI and Heart native window are authored, not yet built.
+Use pinned existing dependencies. Staged packages
 are not production deliverables or separate public repository releases.
 A real compiler/native/consumer acceptance report is required before promotion.
 Check the exact existing implementation and PRs for every row before coding.
