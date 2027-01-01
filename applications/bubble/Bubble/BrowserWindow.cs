@@ -11,7 +11,9 @@ internal sealed class BrowserWindow : Form
     private readonly TextBox address = new() { Dock = DockStyle.Fill, AccessibleName = "Website address or search", Font = new("Segoe UI", 12), Margin = new(4, 8, 4, 4), MaxLength = 4096 };
     private readonly Label status = new() { Dock = DockStyle.Fill, AutoEllipsis = true, TextAlign = ContentAlignment.MiddleLeft, Padding = new(10, 0, 0, 0), AccessibleName = "Browser status" };
     private readonly Button back = MakeButton("Back"), forward = MakeButton("Forward"), reload = MakeButton("Reload"),
-        home = MakeButton("Home"), go = MakeButton("Go"), add = MakeButton("New tab"), close = MakeButton("Close tab");
+        home = MakeButton("Home"), go = MakeButton("Go"), add = MakeButton("New tab"), close = MakeButton("Close tab"), updates = MakeButton("Updates");
+    private readonly UpdateService updater = new();
+    private readonly System.Windows.Forms.Timer updateTimer = new() { Interval = 6 * 60 * 60 * 1000 };
     private readonly Dictionary<TabPage, WebView2> views = new();
     private CoreWebView2Environment? environment;
     private bool starting, shuttingDown;
@@ -30,12 +32,12 @@ internal sealed class BrowserWindow : Form
         layout.RowStyles.Add(new(SizeType.Absolute, 52));
         layout.RowStyles.Add(new(SizeType.Percent, 100));
         layout.RowStyles.Add(new(SizeType.Absolute, 31));
-        var bar = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 8, RowCount = 1, Margin = new(0) };
+        var bar = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 9, RowCount = 1, Margin = new(0) };
         foreach (var width in new[] { 68, 76, 76, 68 }) bar.ColumnStyles.Add(new(SizeType.Absolute, width));
         bar.ColumnStyles.Add(new(SizeType.Percent, 100));
-        foreach (var width in new[] { 53, 86, 88 }) bar.ColumnStyles.Add(new(SizeType.Absolute, width));
+        foreach (var width in new[] { 53, 86, 88, 86 }) bar.ColumnStyles.Add(new(SizeType.Absolute, width));
         bar.RowStyles.Add(new(SizeType.Percent, 100));
-        Control[] items = [back, forward, reload, home, address, go, add, close];
+        Control[] items = [back, forward, reload, home, address, go, add, close, updates];
         for (var i = 0; i < items.Length; i++)
         {
             items[i].TabIndex = i;
@@ -57,9 +59,27 @@ internal sealed class BrowserWindow : Form
             if (e.KeyCode == Keys.Enter) { e.Handled = true; e.SuppressKeyPress = true; NavigateAddress(); }
             else if (e.KeyCode == Keys.Escape) { e.SuppressKeyPress = true; RefreshChrome(true); }
         };
-        Shown += async (_, _) => await Initialize();
-        FormClosing += (_, _) => shuttingDown = true;
+        updates.Click += async (_, _) => await CheckUpdates(true);
+        updateTimer.Tick += async (_, _) => await CheckUpdates(false);
+        Shown += async (_, _) => { updateTimer.Start(); _ = CheckUpdates(false); await Initialize(); };
+        FormClosing += (_, _) => { shuttingDown = true; updateTimer.Stop(); updater.Dispose(); };\n        FormClosed += (_, _) => updateTimer.Dispose();
         RefreshChrome(true);
+    }
+
+    private async Task CheckUpdates(bool interactive)
+    {
+        if (shuttingDown || (!interactive && !updater.Configured)) return;
+        if (!updates.Enabled) return;
+        updates.Enabled = false;
+        try
+        {
+            var result = await updater.CheckAndStageAsync();
+            if (shuttingDown || IsDisposed) return;
+            updates.Text = result.Staged ? "Update ready" : "Updates";
+            if (interactive)
+                MessageBox.Show(this, result.Message, "Bubble updates", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+        finally { if (!shuttingDown && !IsDisposed) updates.Enabled = true; }
     }
 
     private static Button MakeButton(string label) => new()
