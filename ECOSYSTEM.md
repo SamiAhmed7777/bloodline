@@ -52,7 +52,7 @@ Seven separate public repositories, 21 passing VM tests and zero lint findings, 
 | [Volume](https://github.com/SamiAhmed7777/volume) | Double-entry journal, balances, idempotency and reversal | Durable ledger, reporting, audit |
 | [Slides](https://github.com/SamiAhmed7777/slides) | Revision-aware notes and search | Upstream markdown, Heritage and Bloodline integration |
 | [Paper Plane](https://github.com/SamiAhmed7777/paper-plane) | Mail draft and outbox state transitions | Standards-based mail transport and explicit send authorization |
-| [Blood Bible](https://github.com/SamiAhmed7777/blood-bible) | Scripture import, exact lookup, passage validation and search; public-domain sample verse | Full authorized corpus import and completeness audit, accessible offline reader, bookmarks and cross-references |
+| [Blood Bible](https://github.com/SamiAhmed7777/blood-bible) | Verified public-domain WEBP corpus import (66 books, 1189 chapters, 31098 nonblank verses), chapter navigation and terminal reader | Native CLI acceptance, bookmarks and cross-references |
 
 ## Additional application backlog
 
@@ -61,3 +61,7 @@ Do not create placeholder repositories; implement tested domain functionality fi
 ## Checkpoint milestone
 
 [Heritage checkpoint implementation](https://github.com/SamiAhmed7777/heritage/commit/e1aa21b7cce166adf9b8557f1b2a135a61e73f9a) now exports and reopens full version history and deduplicated binary content. Checksums, blob sizes, paths and contiguous revisions are validated; invalid or unreferenced data is rejected. Six Heritage VM tests passed (four prior, two new), check and lint passed. A single-writer file adapter uses upstream atomic rename and bounded no-follow reads. Its MemFs test compiles but native acceptance remains blocked by missing Clang 16+; real restart and fsync/power-loss behavior remain unverified. Bloodline now consumes three reconstructed Heritage checkpoints, rejects malformed/incomplete inputs, and demonstrates recovered push and conflict planning (8 Bloodline VM tests, two new; check/lint passed). Next: run native test and verify real two-directory restart/recovery.
+
+## Blood Bible corpus milestone
+
+[Implementation](https://github.com/SamiAhmed7777/blood-bible/commit/86e75e50934dc4c45209062bdb755c956e20792b): pinned official public-domain WEBP VPL import, exact corpus SHA-256, 66 independently pinned book shards and offline terminal entry. 73 VM tests passed (7 library and 66 actual-book fixture tests), check and lint passed. Full single-file VM exceeded memory cap; all shard verifications passed. Publisher's five blank source entries are omitted, never reconstructed. Corpus is generated locally by the reproducible importer; native CLI/full-edition acceptance remains blocked by missing Clang 16+. Next: Hermes native run and accessibility/bookmark acceptance.
