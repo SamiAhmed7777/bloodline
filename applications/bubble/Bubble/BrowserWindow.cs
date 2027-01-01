@@ -62,7 +62,8 @@ internal sealed class BrowserWindow : Form
         updates.Click += async (_, _) => await CheckUpdates(true);
         updateTimer.Tick += async (_, _) => await CheckUpdates(false);
         Shown += async (_, _) => { updateTimer.Start(); _ = CheckUpdates(false); await Initialize(); };
-        FormClosing += (_, _) => { shuttingDown = true; updateTimer.Stop(); updater.Dispose(); };\n        FormClosed += (_, _) => updateTimer.Dispose();
+        FormClosing += (_, _) => { shuttingDown = true; updateTimer.Stop(); updater.Dispose(); };
+        FormClosed += (_, _) => updateTimer.Dispose();
         RefreshChrome(true);
     }
 
