@@ -1,4 +1,4 @@
-# Bubble — Windows preview 0.1.0
+# Bubble — Windows preview 0.1.2
 
 An original Windows browser shell using WinForms and the Microsoft Edge WebView2 Chromium runtime. This is a real web rendering host, **not yet a Blood-native executable**. The next milestone is an audited Heart/Blood native host integration; Chrome Web Store compatibility is not implemented or promised.
 
@@ -46,3 +46,19 @@ The existing Classic TUF verifier is built from pinned public source with a Bubb
 - Stock preview intentionally has no embedded trust root or configured feed. It therefore performs no update network requests. Automatic extraction, executable launch, and installation are NOT implemented.
 - Before enabling a feed: provision separate offline Bubble root keys, operational signing roles/thresholds/expiry, publish authenticated TUF metadata and versioned ZIP targets over HTTPS, then test key rotation, revocation, expiry, interrupted and corrupt downloads, rollback, and Windows restart/install recovery using disposable profiles. Do not use a CI fixture root for production.
 - The verifier is spawned only while checking or staging; no permanent updater service. A non-Blood Windows host remains necessary in this preview.
+
+## Daily browser preview (0.1.2)
+
+- "Browse → Open ChatGPT" and a direct new-tab shortcut load https://chatgpt.com/ without spoofing any browser identity.
+- User-initiated HTTP(S)/blank popups use the same WebView2 environment and profile, preserving ordinary opener relationships. Unsolicited popups and unsupported schemes are blocked. Closing a popup closes that specific tab.
+- F6/Ctrl+L navigation, Ctrl+D explicit bookmarks, Ctrl+plus/minus/0 zoom, and a visible site/scheme indicator. HTTPS does not by itself prove that a site is trustworthy.
+- Bookmarks are only recorded on user action; stored separately in BubblePreview/Shell/bookmarks.json. Common authentication callback addresses are rejected; no automatic browsing history, session URL recording, cookie export, or credential import. Invalid or concurrently changed bookmark storage fails closed.
+- Persistent cookies remain under the existing WebView2 profile. This does not establish that any particular login provider supports embedded Chromium. Use the original sign-in method; never evade provider checks or copy authentication cookies. The unsigned developer preview is not yet approved for your real account.
+- Downloads, permission prompts and password storage are still disabled. ChatGPT login, file attachments, accessibility, memory, certificate handling, popup lifecycle and update installation need native acceptance. PR #4 remains the Blood-native policy work; this is the transitional Windows shell, not a native Blood rendering engine.
+
+### Native Windows acceptance (no live credentials)
+
+1. Run the existing CLI tests and start the built preview with a disposable Windows user/profile. Do not mix with Sami's existing profile.
+2. From `applications/bubble/tests/popup`, `python -m http.server 8765 --bind 127.0.0.1`. Open http://127.0.0.1:8765/popup.html; check direct user click, same-origin opener message, child closes its own tab, and blocked unsolicited popup. Verify normal browser origin isolation separately with two disposable loopback origins.
+3. Save/remove/restart a bookmark; ensure auth callback bookmark and invalid file do not overwrite saved bookmarks. Test keyboard and SamiOSK when focus is inside a page. Test scaling and normal zoom. Open the ChatGPT shortcut only to inspect the public sign-in page; do not enter real credentials.
+4. Record build commit, Windows version, WebView2 version, process-tree working set before/after three equivalent tabs, and actual results. Any unsupported sign-in provider is a blocker, not a reason to bypass it.

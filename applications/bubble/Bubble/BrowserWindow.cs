@@ -15,6 +15,11 @@ internal sealed class BrowserWindow : Form
     private readonly UpdateService updater = new();
     private readonly System.Windows.Forms.Timer updateTimer = new() { Interval = 6 * 60 * 60 * 1000 };
     private readonly Dictionary<TabPage, WebView2> views = new();
+    private readonly BookmarkStore bookmarks = new(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "BubblePreview", "Shell", "bookmarks.json"));
+    private readonly ToolStripMenuItem bookmarkMenu = new("Bookmarks");
+    private readonly Label site = new() { Dock = DockStyle.Fill, AutoEllipsis = true, AccessibleName = "Current site and connection scheme",
+        TextAlign = ContentAlignment.MiddleLeft, Padding = new(10, 0, 0, 0) };
     private CoreWebView2Environment? environment;
     private bool starting, shuttingDown;
     private WebView2? ActiveView => tabs.SelectedTab is { } page && views.TryGetValue(page, out var view) && !view.IsDisposed ? view : null;
@@ -27,9 +32,11 @@ internal sealed class BrowserWindow : Form
         Size = new(1180, 800);
         MinimumSize = new(760, 420);
         StartPosition = FormStartPosition.CenterScreen;
-        var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3, Padding = new(5), BackColor = SystemColors.Control };
+        var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 5, Padding = new(5), BackColor = SystemColors.Control };
         layout.ColumnStyles.Add(new(SizeType.Percent, 100));
+        layout.RowStyles.Add(new(SizeType.Absolute, 30));
         layout.RowStyles.Add(new(SizeType.Absolute, 52));
+        layout.RowStyles.Add(new(SizeType.Absolute, 26));
         layout.RowStyles.Add(new(SizeType.Percent, 100));
         layout.RowStyles.Add(new(SizeType.Absolute, 31));
         var bar = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 9, RowCount = 1, Margin = new(0) };
@@ -43,21 +50,36 @@ internal sealed class BrowserWindow : Form
             items[i].TabIndex = i;
             bar.Controls.Add(items[i], i, 0);
         }
-        layout.Controls.Add(bar, 0, 0);
-        layout.Controls.Add(tabs, 0, 1);
-        layout.Controls.Add(status, 0, 2);
+        var menu = new MenuStrip { Dock = DockStyle.Fill, AccessibleName = "Browser menu" };
+        var file = new ToolStripMenuItem("Browse");
+        file.DropDownItems.Add("Open ChatGPT", null, (_, _) => { _ = AddTab(BrowserFeatures.ChatGptUrl); });
+        file.DropDownItems.Add("New tab", null, (_, _) => { _ = AddTab(); });
+        file.DropDownItems.Add("Close tab", null, (_, _) => CloseTab());
+        var viewMenu = new ToolStripMenuItem("View");
+        viewMenu.DropDownItems.Add("Zoom in (Ctrl + plus)", null, (_, _) => Zoom(1));
+        viewMenu.DropDownItems.Add("Zoom out (Ctrl + minus)", null, (_, _) => Zoom(-1));
+        viewMenu.DropDownItems.Add("Reset zoom (Ctrl + 0)", null, (_, _) => Zoom(0));
+        menu.Items.AddRange(new ToolStripItem[] { file, bookmarkMenu, viewMenu });
+        bookmarkMenu.DropDownOpening += (_, _) => BuildBookmarksMenu();
+        BuildBookmarksMenu();
+        layout.Controls.Add(menu, 0, 0);
+        layout.Controls.Add(bar, 0, 1);
+        layout.Controls.Add(site, 0, 2);
+        layout.Controls.Add(tabs, 0, 3);
+        layout.Controls.Add(status, 0, 4);
+        MainMenuStrip = menu;
         Controls.Add(layout);
         back.Click += (_, _) => { if (ActiveCore is { CanGoBack: true } c) c.GoBack(); };
         forward.Click += (_, _) => { if (ActiveCore is { CanGoForward: true } c) c.GoForward(); };
         reload.Click += (_, _) => ActiveCore?.Reload();
         home.Click += (_, _) => ShowHome();
         go.Click += (_, _) => NavigateAddress();
-        add.Click += async (_, _) => await AddTab();
+        add.Click += async (_, _) => { await AddTab(); };
         close.Click += (_, _) => CloseTab();
-        tabs.SelectedIndexChanged += (_, _) => RefreshChrome(true);
+        tabs.SelectedIndexChanged += (_, _) => RefreshChrome(true, true);
         address.KeyDown += (_, e) => {
             if (e.KeyCode == Keys.Enter) { e.Handled = true; e.SuppressKeyPress = true; NavigateAddress(); }
-            else if (e.KeyCode == Keys.Escape) { e.SuppressKeyPress = true; RefreshChrome(true); }
+            else if (e.KeyCode == Keys.Escape) { e.SuppressKeyPress = true; RefreshChrome(true, true); }
         };
         updates.Click += async (_, _) => await CheckUpdates(true);
         updateTimer.Tick += async (_, _) => await CheckUpdates(false);
@@ -112,12 +134,12 @@ internal sealed class BrowserWindow : Form
         finally { starting = false; if (!shuttingDown) RefreshChrome(false); }
     }
 
-    private async Task AddTab(string? destination = null)
+    private async Task<WebView2?> AddTab(string? destination = null, bool forPopup = false)
     {
         if (environment is null || shuttingDown || tabs.TabCount >= MaxTabs)
         {
             if (!shuttingDown && tabs.TabCount >= MaxTabs) status.Text = "Preview limit: 12 tabs.";
-            return;
+            return null;
         }
         var page = new TabPage("New tab");
         var view = new WebView2 { Dock = DockStyle.Fill, AccessibleName = "Web page" };
@@ -130,7 +152,7 @@ internal sealed class BrowserWindow : Form
         try
         {
             await view.EnsureCoreWebView2Async(environment);
-            if (shuttingDown || view.IsDisposed) return;
+            if (shuttingDown || view.IsDisposed) return null;
             var core = view.CoreWebView2;
             core.Settings.AreHostObjectsAllowed = false;
             core.Settings.IsWebMessageEnabled = false;
@@ -158,15 +180,38 @@ internal sealed class BrowserWindow : Form
                 RefreshChrome(true);
                 status.Text = e.IsSuccess ? "Ready" : "Navigation failed: " + e.WebErrorStatus;
             };
-            core.NewWindowRequested += (_, e) => {
+            core.NewWindowRequested += async (_, e) => {
                 e.Handled = true;
-                if (NavigationPolicy.IsWebUrl(e.Uri))
+                if (!BrowserFeatures.AllowPopup(e.IsUserInitiated, e.Uri) || shuttingDown)
                 {
-                    var target = e.Uri;
-                    BeginInvoke(new Action(async () => await AddTab(target)));
+                    if (ActiveView == view) status.Text = "Blocked an unsolicited or unsupported popup.";
+                    return;
                 }
-                else if (ActiveView == view) status.Text = "Blocked unsupported popup.";
+                var deferral = e.GetDeferral();
+                WebView2? popup = null;
+                try
+                {
+                    popup = await AddTab(forPopup: true);
+                    if (popup is null || shuttingDown || view.IsDisposed || popup.IsDisposed)
+                    {
+                        if (popup?.Parent is TabPage orphan && !shuttingDown) ClosePage(orphan);
+                        return;
+                    }
+                    // Assign the untouched WebView in the same profile/environment,
+                    // preserving Chromium's opener and normal same-origin policy.
+                    e.NewWindow = popup.CoreWebView2;
+                }
+                catch (Exception)
+                {
+                    if (popup?.Parent is TabPage failed && !shuttingDown) ClosePage(failed);
+                    if (!shuttingDown) status.Text = "Could not open the requested popup.";
+                }
+                finally { deferral.Complete(); }
             };
+            if (forPopup)
+                core.WindowCloseRequested += (_, _) => {
+                    if (!shuttingDown && !page.IsDisposed) BeginInvoke(new Action(() => ClosePage(page)));
+                };
             core.PermissionRequested += (_, e) => {
                 e.State = CoreWebView2PermissionState.Deny;
                 if (ActiveView == view) status.Text = "Site permission denied in this preview.";
@@ -184,19 +229,24 @@ internal sealed class BrowserWindow : Form
                 e.SuppressKeyPress = true;
                 BeginInvoke(new Action(() => HandleShortcut(key)));
             };
-            if (destination is not null && NavigationPolicy.IsWebUrl(destination)) core.Navigate(destination);
-            else core.NavigateToString(StartPage);
-            if (ActiveView == view) { RefreshChrome(true); if (destination is null) address.Focus(); }
+            if (!forPopup)
+            {
+                if (destination is not null && NavigationPolicy.IsWebUrl(destination)) core.Navigate(destination);
+                else core.NavigateToString(StartPage);
+            }
+            if (ActiveView == view) { RefreshChrome(true, true); if (!forPopup && destination is null) address.Focus(); }
+            return view;
         }
         catch (Exception ex)
         {
-            if (shuttingDown || view.IsDisposed) return;
+            if (shuttingDown || view.IsDisposed) return null;
             views.Remove(page);
             tabs.TabPages.Remove(page);
             page.Dispose();
             RefreshChrome(true);
             status.Text = "Tab initialization failed.";
-            MessageBox.Show(this, ex.Message, "Bubble tab error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            if (!forPopup) MessageBox.Show(this, ex.Message, "Bubble tab error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            return null;
         }
     }
 
@@ -205,8 +255,9 @@ internal sealed class BrowserWindow : Form
         var target = NavigationPolicy.Resolve(address.Text);
         if (target is null) { status.Text = "Enter a web address or search words. Other schemes are disabled."; return; }
         if (ActiveCore is not { } core) { status.Text = "The tab is not ready."; return; }
-        core.Navigate(target);
+        address.Text = target;
         ActiveView?.Focus();
+        core.Navigate(target);
     }
 
     private void ShowHome()
@@ -218,7 +269,12 @@ internal sealed class BrowserWindow : Form
 
     private void CloseTab()
     {
-        if (tabs.SelectedTab is not { } page) return;
+        if (tabs.SelectedTab is { } page) ClosePage(page);
+    }
+
+    private void ClosePage(TabPage page)
+    {
+        if (shuttingDown || page.IsDisposed) return;
         if (views.Remove(page, out _))
         {
             tabs.TabPages.Remove(page);
@@ -228,7 +284,7 @@ internal sealed class BrowserWindow : Form
         if (tabs.TabCount == 0 && !shuttingDown) _ = AddTab();
     }
 
-    private void RefreshChrome(bool updateAddress)
+    private void RefreshChrome(bool updateAddress, bool forceAddress = false)
     {
         if (shuttingDown) return;
         var core = ActiveCore;
@@ -237,23 +293,78 @@ internal sealed class BrowserWindow : Form
         reload.Enabled = home.Enabled = address.Enabled = go.Enabled = core != null;
         close.Enabled = tabs.TabCount > 0;
         add.Enabled = environment != null && tabs.TabCount < MaxTabs;
-        if (updateAddress) address.Text = core is { Source: var source } && NavigationPolicy.IsWebUrl(source) ? source : "";
+        site.Text = core is null ? "No active site" : BrowserFeatures.ConnectionLabel(core.Source);
+        if (updateAddress && (forceAddress || !address.Focused)) address.Text = core is { Source: var source } && NavigationPolicy.IsWebUrl(source) ? source : "";
         Text = core is { DocumentTitle: var title } && !string.IsNullOrWhiteSpace(title)
             ? title + " — Bubble" : "Bubble — Windows preview";
         if (core == null && !starting) status.Text = "No ready tab.";
+    }
+
+    private void Zoom(int direction)
+    {
+        if (ActiveView is not { } view || ActiveCore is null) return;
+        var percent = direction == 0 ? 100 : BrowserFeatures.AdjustZoom((int)Math.Round(view.ZoomFactor * 100), direction);
+        view.ZoomFactor = percent / 100.0;
+        status.Text = $"Zoom: {percent}%";
+    }
+
+    private void BuildBookmarksMenu()
+    {
+        foreach (ToolStripItem item in bookmarkMenu.DropDownItems.Cast<ToolStripItem>().ToArray()) item.Dispose();
+        bookmarkMenu.DropDownItems.Clear();
+        bookmarkMenu.DropDownItems.Add("Bookmark current page (Ctrl+D)", null, (_, _) => AddBookmark());
+        bookmarkMenu.DropDownItems.Add("Remove bookmark for current page", null, (_, _) => RemoveBookmark());
+        if (bookmarks.LoadError is not null)
+            bookmarkMenu.DropDownItems.Add(new ToolStripMenuItem(bookmarks.LoadError) { Enabled = false });
+        if (bookmarks.Entries.Count != 0) bookmarkMenu.DropDownItems.Add(new ToolStripSeparator());
+        foreach (var entry in bookmarks.Entries)
+        {
+            var item = new ToolStripMenuItem((entry.Title + " — " + new Uri(entry.Url).IdnHost).Replace("&", "&&")) { ToolTipText = entry.Url };
+            item.Click += (_, _) => { _ = AddTab(entry.Url); };
+            bookmarkMenu.DropDownItems.Add(item);
+        }
+    }
+
+    private void AddBookmark()
+    {
+        if (ActiveCore is not { } core || BrowserFeatures.MakeBookmark(core.DocumentTitle, core.Source) is not { } bookmark)
+        {
+            status.Text = "Bookmark the final web page, not a sign-in callback or local page.";
+            return;
+        }
+        try { status.Text = bookmarks.Add(bookmark) ? "Bookmark saved." : "Already bookmarked."; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+        { status.Text = "Bookmark could not be saved. Existing bookmarks were preserved."; }
+    }
+
+    private void RemoveBookmark()
+    {
+        if (ActiveCore is not { } core || !NavigationPolicy.IsWebUrl(core.Source)) return;
+        try { status.Text = bookmarks.Remove(new Uri(core.Source).AbsoluteUri) ? "Bookmark removed." : "Current page is not bookmarked."; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+        { status.Text = "Bookmark could not be removed. Existing bookmarks were preserved."; }
     }
 
     private static bool IsShortcut(Keys key) =>
         key == (Keys.Control | Keys.L) || key == (Keys.Control | Keys.T) || key == (Keys.Control | Keys.W) ||
         key == (Keys.Control | Keys.R) || key == (Keys.Control | Keys.Tab) ||
         key == (Keys.Control | Keys.Shift | Keys.Tab) || key == (Keys.Alt | Keys.Left) ||
-        key == (Keys.Alt | Keys.Right) || key == Keys.F5;
+        key == (Keys.Alt | Keys.Right) || key == Keys.F5 || key == Keys.F6 ||
+        key == (Keys.Control | Keys.D) || key == (Keys.Control | Keys.Oemplus) || key == (Keys.Control | Keys.Add) ||
+        key == (Keys.Control | Keys.OemMinus) || key == (Keys.Control | Keys.Subtract) || key == (Keys.Control | Keys.D0);
 
     private void HandleShortcut(Keys key)
     {
         switch (key)
         {
+            case Keys.F6:
             case Keys.Control | Keys.L: address.Focus(); address.SelectAll(); break;
+            case Keys.Control | Keys.D: AddBookmark(); break;
+            case Keys.Control | Keys.Oemplus:
+            case Keys.Control | Keys.Add: Zoom(1); break;
+            case Keys.Control | Keys.OemMinus:
+            case Keys.Control | Keys.Subtract: Zoom(-1); break;
+            case Keys.Control | Keys.D0: Zoom(0); break;
             case Keys.Control | Keys.T: _ = AddTab(); break;
             case Keys.Control | Keys.W: CloseTab(); break;
             case Keys.Control | Keys.R:
@@ -281,7 +392,9 @@ main{max-width:38rem;padding:3rem;text-align:center}
 h1{font-weight:600;font-size:3.2rem;letter-spacing:-.07em;margin:0}
 p{font-size:1.12rem;line-height:1.55;margin:1rem 0}
 small{font-size:.9rem}
+a{display:inline-block;padding:.8rem 1.6rem;background:#146e78;color:white;border-radius:8px;font-weight:600;text-decoration:none;margin:.3rem 0 1.1rem}
+a:focus-visible{outline:3px solid currentColor;outline-offset:4px}
 @media(prefers-color-scheme:dark){body{background:#14272d;color:#e6f6f6}.mark{background:#75c7cc}}
-</style></head><body><main><div class="mark" aria-hidden="true"></div><h1>Bubble</h1><p>Explore the web. Type a website or search in the address bar above.</p><small>Ctrl+L: address bar · Ctrl+T: new tab</small></main></body></html>
+</style></head><body><main><div class="mark" aria-hidden="true"></div><h1>Bubble</h1><p>Explore the web. Type a website or search in the address bar above.</p><a href="https://chatgpt.com/">Open ChatGPT</a><br><small>Ctrl+L: address bar · Ctrl+T: new tab · Ctrl+D: bookmark</small></main></body></html>
 """;
 }

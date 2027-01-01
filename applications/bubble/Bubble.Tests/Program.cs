@@ -60,3 +60,53 @@ try
 }
 finally { File.Delete(tmp); }
 Console.WriteLine("23 update policy assertions passed.");
+
+
+if (!BrowserFeatures.AllowPopup(true, "https://example.com/") ||
+    !BrowserFeatures.AllowPopup(true, "about:blank") ||
+    BrowserFeatures.AllowPopup(false, "https://example.com/") ||
+    BrowserFeatures.AllowPopup(true, "javascript:alert(1)") ||
+    BrowserFeatures.AllowPopup(true, "file:///test") ||
+    BrowserFeatures.AllowPopup(true, "https://user:password@example.com/") ||
+    BrowserFeatures.AllowPopup(true, "https://example.com/\n"))
+    throw new Exception("Incorrect popup policy.");
+if (BrowserFeatures.ConnectionLabel("https://example.com/") != "HTTPS · example.com" ||
+    BrowserFeatures.ConnectionLabel("http://example.com/") != "HTTP (not encrypted) · example.com" ||
+    BrowserFeatures.ConnectionLabel("about:blank") != "Local new-tab page")
+    throw new Exception("Incorrect connection scheme label.");
+if (BrowserFeatures.AdjustZoom(100, 1) != 110 || BrowserFeatures.AdjustZoom(100, -1) != 90 ||
+    BrowserFeatures.AdjustZoom(250, 1) != 250 || BrowserFeatures.AdjustZoom(50, -1) != 50)
+    throw new Exception("Incorrect zoom bounds.");
+var favorite = BrowserFeatures.MakeBookmark("Example", "https://example.com/path") ??
+    throw new Exception("Valid bookmark rejected.");
+foreach (var url in new[] { "about:blank", "file:///etc/passwd", "https://user:pass@example.com/",
+    "https://example.com/callback?code=123", "https://example.com/callback?%63ode=123",
+    "https://example.com/callback#access_token=123", "https://example.com/callback?state=abc" })
+    if (BrowserFeatures.MakeBookmark("test", url) is not null) throw new Exception("Unsafe bookmark accepted.");
+var favoriteDir = Path.Combine(Path.GetTempPath(), "bubble-test-" + Guid.NewGuid().ToString("N"));
+Directory.CreateDirectory(favoriteDir);
+try
+{
+    var json = Path.Combine(favoriteDir, "bookmarks.json");
+    var store = new BookmarkStore(json);
+    var stale = new BookmarkStore(json);
+    if (!store.Add(favorite) || store.Add(favorite)) throw new Exception("Bookmark deduplication failed.");
+    try
+    {
+        stale.Add(new Bookmark("Other", "https://example.org/"));
+        throw new Exception("Stale store overwrote bookmarks.");
+    }
+    catch (IOException) { }
+    var reloaded = new BookmarkStore(json);
+    if (reloaded.Entries.Count != 1 || reloaded.Entries[0] != favorite ||
+        !reloaded.Remove(favorite.Url) || new BookmarkStore(json).Entries.Count != 0)
+        throw new Exception("Bookmark persistence failed.");
+    File.WriteAllText(json, "broken");
+    var broken = new BookmarkStore(json);
+    if (broken.LoadError is null) throw new Exception("Malformed bookmarks accepted.");
+    try { broken.Add(favorite); throw new Exception("Malformed bookmarks overwritten."); }
+    catch (InvalidDataException) { }
+    if (File.ReadAllText(json) != "broken") throw new Exception("Original bookmarks were not preserved.");
+}
+finally { Directory.Delete(favoriteDir, recursive: true); }
+Console.WriteLine("Daily browser feature checks passed (popup policy, connection label, zoom, explicit bookmarks and storage recovery).");

@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>Bubble popup acceptance fixture</title>
+<h1>Bubble popup acceptance fixture</h1>
+<button id="open">Open user-initiated popup</button>
+<button id="unsolicited">Schedule unsolicited popup</button>
+<p id="result" role="status">No message received yet.</p>
+<script>
+const result = document.getElementById('result');
+let child = null;
+document.getElementById('open').onclick = () => { child = window.open('./popup-child.html', '_blank'); };
+document.getElementById('unsolicited').onclick = () => {
+  setTimeout(() => { window.open('./popup-child.html', '_blank'); }, 6000);
+};
+window.addEventListener('message', (event) => {
+  if (event.origin === location.origin && event.source === child && event.data === 'bubble-fixture-ready')
+    result.textContent = 'PASS: opener received the expected message';
+});
+</script></html>

@@ -8,5 +8,6 @@
   <ItemGroup>
     <Compile Include="../Bubble/NavigationPolicy.cs" Link="NavigationPolicy.cs" />
     <Compile Include="../Bubble/UpdatePolicy.cs" Link="UpdatePolicy.cs" />
+    <Compile Include="../Bubble/BrowserFeatures.cs" Link="BrowserFeatures.cs" />
   </ItemGroup>
 </Project>
