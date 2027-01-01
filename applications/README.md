@@ -24,9 +24,11 @@ registry, scheduler, monitor, package manager or UI toolkit. No runtime infrastr
   host, with keyboard activation, Escape to Home and text size preference.
   No custom render engine, global input capture or desktop automation.
 
-There are twelve authored test blocks in total across Hemoglobin (3),
-Veins (3), Microfilm (4), Heart (1), and Heart demo (1); none have yet been
-run in the authoring workspace. In each
+- **TrumpetGit** targets a complete independent Git forge. The initial [source](trumpetgit/README.md) uses upstream Git/HTML for a bounded history report and adds a Blood-native repository membership, issue, pull request and review policy core. Nine Blood tests authored, unrun; independent Git fixture-only preparation passed, not the native binary test. No hosting, persistence or transport yet.
+
+There are twenty-one authored test blocks in total across Hemoglobin (3),
+Veins (3), Microfilm (4), Heart (1), Heart demo (1), and TrumpetGit (9);
+none have been run in the authoring workspace. In each
 package directory, use pinned official Blood 0.0.27 b574eb11 and Clang 16+:
 
     blood pkg lock
