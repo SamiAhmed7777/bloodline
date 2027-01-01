@@ -1,0 +1,8 @@
+namespace trumpetgit
+
+// Run from a user-selected, trusted local repository. Output only to stdout;
+// the user decides whether to save the report. No server or repository writes.
+pub fn main() needs { std.sys.Fs, std.sys.Stdio } fails { trumpetgit.Error, git.Error, std.sys.IoError } {
+    let report = trumpetgit.history(".",20)?
+    std.sys.Stdio.write_out(trumpetgit.render(report)?)?
+}
