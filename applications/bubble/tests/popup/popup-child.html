@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>Popup fixture child</title>
+<h1>Popup child</h1>
+<p id="result" role="status"></p>
+<button id="close">Close this popup</button>
+<script>
+document.getElementById('result').textContent = window.opener ? 'Opener present' : 'FAIL: opener missing';
+if (window.opener) window.opener.postMessage('bubble-fixture-ready', location.origin);
+document.getElementById('close').onclick = () => window.close();
+</script></html>
