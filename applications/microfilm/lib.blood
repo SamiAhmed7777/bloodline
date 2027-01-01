@@ -1,0 +1,77 @@
+namespace microfilm
+
+// A read-only package-discovery consumer, not a new registry or package manager.
+// Know Yourself owns artifact publication, identity and byte verification.
+@derive(Copy, Eq, Show)
+pub enum Error { InvalidQuery, InvalidPage, Missing, PinMismatch, Integrity }
+pub struct Results { items: Vec<know_yourself.Artifact> }
+
+// Freeze search results for stable, bounded pagination even when the caller
+// later publishes another release. Empty prefix explicitly browses all.
+pub fn discover(registry: know_yourself.Registry, prefix: str) -> Results fails { Error } {
+    let bytes: [u8] = prefix
+    if bytes.len() > 80 { fail .InvalidQuery }
+    for b in bytes {
+        if !(b >= 97 && b <= 122 || b >= 48 && b <= 57 || b == 45 || b == 95 || b == 46) { fail .InvalidQuery }
+    }
+    if prefix.contains("..") || prefix.starts_with(".") { fail .InvalidQuery }
+    Results { items: know_yourself.search(registry, prefix) }
+}
+pub fn total(results: Results) -> u64 { results.items.len() }
+pub fn page(results: Results, offset: u64, limit: u64) -> Vec<know_yourself.Artifact> fails { Error } {
+    let n = total(results)
+    if offset > n || limit == 0 || limit > 100 { fail .InvalidPage }
+    let take = if limit < n - offset { limit } else { n - offset }
+    let out: Vec<know_yourself.Artifact> = Vec.with_capacity(take)
+    for i in 0..take { out.push(results.items[offset + i].clone()) }
+    out
+}
+
+// The approved pin must come from a trusted external decision or lockfile.
+// Verification is integrity-only: no publisher signature, installation,
+// network access, release guessing or modification of a package lockfile.
+pub fn verify_pin(registry: know_yourself.Registry, approved: know_yourself.Artifact, data: [u8]) -> () fails { Error } {
+    let found = know_yourself.lookup(registry, approved.name, approved.release) ?? fail .Missing
+    if found != approved { fail .PinMismatch }
+    if (try know_yourself.verify(registry, approved.name, approved.release, data)).is_err() { fail .Integrity }
+}
+
+test "prefix discovery freezes release list across later publication" {
+    let r = know_yourself.create()
+    know_yourself.publish(mut r, "sample", "1", b"one")?
+    know_yourself.publish(mut r, "sample", "2", b"two")?
+    know_yourself.publish(mut r, "other", "1", b"other")?
+    let result = discover(r, "sam")?
+    know_yourself.publish(mut r, "sample", "3", b"three")?
+    assert total(result) == 2
+    assert page(result, 0, 1)?[0].release == "1"
+    assert page(result, 1, 1)?[0].release == "2"
+    assert page(result, 2, 1)?.len() == 0
+    assert total(discover(r, "sam")?) == 3
+}
+test "bounded pages and invalid query fail closed" {
+    let r = know_yourself.create()
+    know_yourself.publish(mut r, "sample", "1", b"one")?
+    let result = discover(r, "")?
+    assert total(result) == 1
+    assert page(result, 0, 100)?.len() == 1
+    assert (try page(result, 0, 0)).is_err()
+    assert (try page(result, 0, 101)).is_err()
+    assert (try page(result, std.u64.MAX, 1)).is_err()
+    assert (try discover(r, "../bad")).is_err()
+}
+test "exact pinned release data and metadata must both match" {
+    let r = know_yourself.create()
+    let pinned = know_yourself.publish(mut r, "package", "1", b"one")?
+    let other = know_yourself.publish(mut r, "package", "2", b"two")?
+    verify_pin(r, pinned, b"one")?
+    assert (try verify_pin(r, pinned, b"two")).is_err()
+    let wrong = know_yourself.Artifact { name: pinned.name.clone(), release: pinned.release.clone(), digest: other.digest.clone(), size: pinned.size }
+    assert (try verify_pin(r, wrong, b"two")).is_err()
+}
+test "missing exact release cannot use another release as fallback" {
+    let r = know_yourself.create()
+    let present = know_yourself.publish(mut r, "package", "2", b"two")?
+    let absent = know_yourself.Artifact { name: present.name.clone(), release: "1", digest: present.digest.clone(), size: present.size }
+    assert (try verify_pin(r, absent, b"two")).is_err()
+}

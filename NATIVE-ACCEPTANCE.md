@@ -34,3 +34,8 @@ Baseline pinned source references for bounded independent testing. Not a complet
 | [infuse-me](https://github.com/SamiAhmed7777/infuse-me) | `5caff8157161c6171d464e85d02bd15842cc4b2e` | Checkout snapshots; no real payments |
 
 Additional active work: Blood AI PR #1 (real local Ollama/MCP), daemon PR #1, MAZA for Blood PR #1 and TRI7 for Blood after MAZA; verify exact current candidate head and reference fixtures first. Continue all remaining roadmap components only when dependencies and real acceptance paths exist. Native evidence must be recorded per exact commit, with skipped/blocked cases separate.
+
+## Bubble — Windows desktop acceptance
+
+- [PR #5 updater](https://github.com/SamiAhmed7777/bloodline/pull/5), pinned head `73e072a299a176027c4a734fa645b371529182c2`: public build/policy tests passed. Native check verifies the disabled-until-signed configuration, no writes to the WebView2 profile, and an independently generated disposable signed-feed fixture before permitting any installer work.
+- [PR #6 daily browser](https://github.com/SamiAhmed7777/bloodline/pull/6), pinned head `cad1f2002c62a87a648efdcd2264d54d28d6d96a`: wait for public Windows CI and its artifact; test with a disposable Windows account only, using the loopback popup fixture and README acceptance list. Record build SHA, genuine WebView2 version, sign-in page smoke only, popup opener/self-close, unsolicited popup denial, bookmarks restart, zoom/keyboard/SamiOSK focus, comparable process-tree memory and profile separation. No real account sign-in, cookie exports, credential handling, production publishing or charges. If Hermes has no Windows desktop, record blocker rather than claim native results; do not repeat CI or displace Classic/TRI7 priority.

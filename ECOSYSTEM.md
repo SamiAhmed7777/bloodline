@@ -56,7 +56,7 @@ Seven separate public repositories, 21 passing VM tests and zero lint findings, 
 
 ## Additional application backlog
 
-Do not create placeholder repositories; implement tested domain functionality first and review existing Blood packages before each commit. Names are provisional pending conflict checks: Transfusion (deployment orchestration), Hemoglobin (durable job queue rather than duplicate BloodFlow graph scheduler), Incision (API acceptance testing using existing HTTP and verify packages), Blueprint (application scaffolding and SDK integration rather than duplicating Blood's project creation or OpenAPI features), Lifeblood (CRM), Instinct (authorized read-only computer inventory/administration first), Gather (community forum), Keepsake (photo catalog backed by Heritage), and shared identity (authorization integration over established upstream auth primitives, not custom authentication crypto).
+Do not create placeholder repositories; implement tested domain functionality first and review existing Blood packages before each commit. Names are provisional pending conflict checks: Transfusion (deployment orchestration), unnamed durable job queue (only if not already covered by BloodFlow; Hemoglobin is reserved for the app marketplace), Incision (API acceptance testing using existing HTTP and verify packages), Blueprint (application scaffolding and SDK integration rather than duplicating Blood's project creation or OpenAPI features), Lifeblood (CRM), Instinct (authorized read-only computer inventory/administration first), Gather (community forum), Keepsake (photo catalog backed by Heritage), and shared identity (authorization integration over established upstream auth primitives, not custom authentication crypto).
 
 ## Checkpoint milestone
 
@@ -71,3 +71,91 @@ Do not create placeholder repositories; implement tested domain functionality fi
 [Slides commit](https://github.com/SamiAhmed7777/slides/commit/7bda0f3d4c46275a0e4aa37550e26c722eea89c1) validates ordered immutable notebook revisions, integrates the existing Heritage vault and demonstrates recovered historical revisions and stale-backup rejection. Six VM tests passed, check/lint passed; native disk/process recovery and UI remain unverified.
 
 See [native acceptance queue](NATIVE-ACCEPTANCE.md) for the exact-source test matrix across both roadmaps.
+
+
+## Application expansion — Sami's December 31 direction
+
+Newly approved names: **Hemoglobin** (application marketplace), **Veins**
+(self-hosted cloud application), **Microfilm** (package registry UI), and
+**Heart** (shared desktop GUI framework/application shell), and **TrumpetGit**
+(Git hosting and repository management, elephant symbol). Use functional
+titles for all other new work; do not rename published projects without approval. The former
+provisional Hemoglobin job queue name is retired. Keep the existing crypto
+roadmap and recovery priorities.
+
+| Function | Reuse / non-duplication | First concrete acceptance |
+| --- | --- | --- |
+| Hemoglobin — application marketplace | Know Yourself immutable registry; upstream package tooling | Curated platform-specific exact-release selection, signature review and verified no-install fixture |
+| Veins — cloud application | BloodFlow, Pulse, Heritage, Bloodline; existing deployment backlog | Offline capacity admission and dependency plan; isolated local simulation, no provider billing |
+| Bubble — web browser (working name) | Chromium engine via reviewed maintained embedding integration, Blood application shell and original UI; no duplicate engine | Accessible local navigation/history, sandboxed web content, standard Chromium extension compatibility; separately verify permitted Chrome Web Store installation before claiming it |
+| Heart — desktop UI integration | Upstream ui, ui.app, tui; don't create a competing widget toolkit | Reusable application shell and keyboard/screen-reader-tested sample on Windows |
+| Development environment | blood-dev-environment, upstream LSP/compiler/editor integration | Local project open, check/test diagnostics and accessibility |
+| Microfilm — package registry UI | Know Yourself and official blood pkg; no competing package protocols | Search published immutable test artifacts and verify pinned release |
+| Document editor | Smear/Slides and Heritage; upstream HTML/Markdown | Edit, save, reopen and export a local document without losing revisions |
+| Spreadsheet | BloodCell | Durable typed workbook, dependency recalculation, save/reopen and CSV |
+| System monitoring | Pulse | Bounded local observation and durable incident recovery |
+| Remote desktop | Existing reviewed platform remote-desktop APIs only; no agent execution or covert access | User-consented local disposable session, accessible keyboard controls, disconnect/revoke |
+| TrumpetGit — Git hosting and repository management | Upstream Git reader, existing Git/Gitea; existing agent-bridge unchanged | Read-only authorized local repository viewer and commit history, then reviewed Git hosting integration; elephant symbol; no new server or credential scope |
+| Backup and recovery | Heritage + Bloodline + DripDrop | Independently verified restore of synthetic directory through a separate process |
+| Media player | BloodStream | Authorized local media playback and accessible controls using vetted platform codecs |
+| Calendar and contacts | Standard calendar/contact formats, existing Paper Plane/Volume app integration | Local import/export and search with synthetic fixtures |
+| Accessibility suite | SamiOSK and SamiType; upstream UI | Non-invasive keyboard navigation and accessible local sample; no modification to existing private project access |
+
+First source candidates under [applications/](applications/README.md):
+Hemoglobin, Veins, Microfilm, and Heart (plus the separate Heart demo).
+Twelve authored test blocks: 3+3+4+1+1, not run in this environment.
+Microfilm reuses Know Yourself for exact package metadata and content checks;
+Heart uses the official Blood v0.0.27 native UI toolkit, not a new rendering
+system. Microfilm CLI and Heart native window are authored, not yet built.
+Use pinned existing dependencies. Staged packages
+are not production deliverables or separate public repository releases.
+A real compiler/native/consumer acceptance report is required before promotion.
+Check the exact existing implementation and PRs for every row before coding.
+For all subsequent rows add real, bounded tested functionality in the existing
+repository where applicable rather than create placeholders. Preserve the
+no-charge rule: no paid CI/services, real funds, live deployment or new
+consensus rules; never disrupt the Classic/TRI7 recovery priority. Hermes
+handles native acceptance in the existing bounded queue, not duplicate jobs.
+
+## Continuing implementation candidates
+
+- [BloodCell PR #1](https://github.com/SamiAhmed7777/bloodcell/pull/1), head `c3474b1c86162f287d05b1608b3e81a6f684b826`: formula-preserving rectangular workbook snapshot, Heritage backup/reopen, strict numeric CSV with upstream csv, value-only export. Five authored tests (unrun); real process restart and native compiler acceptance pending.
+- [Pulse PR #1](https://github.com/SamiAhmed7777/pulse/pull/1), head `d6a8d4e3185c9a8e13acff64d082fe5e800f8780`: validated monitor checkpoints and Heritage revisions preserve incident and recovery streaks. Four authored tests (unrun); an independent bounded Python reference model explored 20,654 transitions, not Blood test evidence. Native/compiler and real process restart pending. Veins keeps its previously reviewed Pulse revision until these gates pass.
+- TrumpetGit is the user-approved name for the Git hosting application. Its symbol must be an elephant. The custom logo remains open. First source candidate [TrumpetGit](applications/trumpetgit/README.md) uses official pinned Git and HTML packages for bounded local first-parent history and static escaped HTML report with elephant glyph, plus a Blood-native repository/issue/pull/review policy core. Nine Blood tests authored, unrun. Independent Python fixture-only preparation passed (two synthetic commits, one empty repository; compiled TrumpetGit NOT run). No hosting/authentication or remote Git transport claimed. Do not rename existing Git/Gitea repositories or recreate upstream protocol machinery.
+
+
+## TrumpetGit — full independent Git forge (Sami's clarified scope)
+
+TrumpetGit targets a complete self-hosted, Git-compatible software forge,
+not a local viewer alone, a Gitea skin, or a visually identical interface
+of an existing proprietary service. Use existing Git plumbing and standard
+transport protocols, with an original Blood application/control plane.
+
+| Stage | Functional requirements / acceptance |
+|---|---|
+| Foundation | Real Git repository creation, browsing, clone/fetch/push, branches, tags, commit views, diffs, releases, hosting-compatible bare repositories; proven with standard Git clients on isolated fixtures |
+| Identity and permissions | Established authentication/session/SSH-key primitives, repository visibility, teams/orgs, scoped roles, audit; independently exercised unauthorized access denial and revoke |
+| Collaboration | Issues, comments, labels, milestones, assignments, discussions, pull requests, review threads, conflict reporting, branch protection, approved atomic merge, rules pinned to current refs |
+| Automation and integrations | CI status integration, isolated user-authorized runner model, webhooks, API tokens with scope and revocation, release artifacts and Microfilm/Hemoglobin interoperability; no untrusted autonomous command execution |
+| Operations | Durable data using upstream DB, Git-aware backups and restore, migration/import/export, bounded requests, accessibility, logs, reproducible self-hosted package, Linux/Windows acceptance |
+| Release gates | Actual HTTP/SSH interoperability, permission tests across repositories, review/merge race handling, crash recovery, documented limitations, independent review, no-cost local acceptance before any deployment |
+
+Initial implementation: bounded read-only report and private-by-default
+repository membership, issue state, pull request base/head identity,
+generation-bound review and stale/downgraded/self-approval rejection.
+Nine authored tests: four report tests, five forge policy tests. All unrun
+in the authoring environment. The fixture-only independent Git test passed;
+no Blood compiler/server/authentication or data persistence has been proven.
+The pure policy core trusts actor/ref observations from a future vetted
+server adapter and is not by itself an auth system or merge authorization.
+Do not create duplicate servers or mutate the user's existing Gitea.
+
+## Bubble browser proposal
+
+Working name proposed by Sami: **Bubble**. Build an original Blood-based browser application using a maintained Chromium-compatible browser engine rather than rewriting the rendering and JavaScript engines. Blood should own the application shell, navigation, tabs, bookmarks/history, settings and ecosystem integration. Use established Chromium security boundaries and extension architecture rather than custom privileged extension bridges. Chrome Web Store access and extension installation are explicit compatibility goals, not guaranteed; verify upstream embedding support, relevant store terms, supported extension APIs, install/update and permission consent on disposable local fixtures before claiming compatibility. No exact Chrome UI clone, no protected artwork, no paid engine or service, no unsafe sandbox bypass, no production deployment. Do not duplicate the existing preview or native migration branches.
+
+- [Bubble Windows preview PR #2](https://github.com/SamiAhmed7777/bloodline/pull/2), head `4d69333fb5f1d0480cb2ff4a0c57ec30bbfe59ea`: C# / WebView2 working preview built on public Windows CI, 22 navigation assertions passed; Sami reported approximately 412 MB RAM versus Firefox 2.5 GB (uncontrolled and not a verified comparative benchmark). Keep this preview intact.
+- [Bubble Blood-native migration PR #4](https://github.com/SamiAhmed7777/bloodline/pull/4), head `f2e6e15c2db1f9999a7153c7a8c01fd637fbf110`: genuine Blood 0.0.27 memory-target and extension-consent policy, compiler check and lint passed, five VM tests passed in CI. No native Windows WebView2 host, real extension installation, or measured RAM reduction yet. Next: reviewed Win32/COM integration, Heart/native UI, safe activity-aware memory application, local Manifest V3 extension fixtures, then separately verify store compatibility. Benchmark whole process groups under identical workloads. Keep browser security and runtime updates intact.
+- [Bubble updater PR #5](https://github.com/SamiAhmed7777/bloodline/pull/5), head `73e072a299a176027c4a734fa645b371529182c2`: Windows build and 22 navigation + 23 update policy assertions passed after fixing the event-registration line break. Signed feed and installation remain intentionally disabled; independent Windows and signed-fixture acceptance still required. Free GitHub Actions artifact, no production signing root or release.
+- [Bubble daily-browser PR #6](https://github.com/SamiAhmed7777/bloodline/pull/6), head `cad1f2002c62a87a648efdcd2264d54d28d6d96a`: ChatGPT shortcut, ordinary same-profile user-initiated popup handling, explicit bookmarks (no automatic history), scheme/host indicator, zoom and keyboard support. Windows CI passed (22 navigation assertions, 23 update assertions, daily-browser feature checks, Windows x64 package; artifact 18391841810 on run 53115474709); native interactive acceptance still pending. Sami wants Bubble as his everyday ChatGPT and project-management browser, ultimately with a Blood/Heart application shell. Priority next: native popup/login compatibility on disposable identities and profiles, accessibility with SamiOSK, safe download/attachment flow, permission prompts and per-site settings, measured comparable memory, signed updater installation and extension compatibility; keep existing C#/Chromium preview until verified native host parity. Do not use real account credentials, spoof browser identity, bypass OAuth/provider checks, or replace a functioning version before acceptance.
+- [Elevator Windows preview PR #3](https://github.com/SamiAhmed7777/bloodline/pull/3), head `c7988e6ca38a02fb274cef8a211a62079625604e`: Windows RDP client preview with local RustDesk metadata import, 38 synthetic assertions and Windows package build passed. Hermes requested native disposable desktop acceptance; no live session or RustDesk protocol support claimed. Do not create a second client or import credentials.

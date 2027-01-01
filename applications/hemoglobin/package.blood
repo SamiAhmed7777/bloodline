@@ -1,0 +1,6 @@
+Package {
+    name: "hemoglobin"
+    version: "0.1.0"
+    caps: []
+    deps: [Dep { name: "know_yourself", source: .Git { url: "https://github.com/SamiAhmed7777/know-yourself.git", rev: "18b7711a492199cb63158a90f2d5a9f0873bb15c" } }]
+}

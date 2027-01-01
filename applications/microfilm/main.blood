@@ -1,0 +1,16 @@
+namespace microfilm
+
+// Runnable, explicitly synthetic CLI consumer of the public discovery API.
+// No network, published-catalog claim, actual package download or install.
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError, know_yourself.Error, microfilm.Error } {
+    let r = know_yourself.create()
+    let selected = know_yourself.publish(mut r, "example-library", "1.0.0", b"fixture")?
+    know_yourself.publish(mut r, "example-library", "2.0.0", b"new fixture")?
+    let results = microfilm.discover(r, "example")?
+    std.sys.Stdio.write_out("Microfilm - synthetic package discovery demo\n")?
+    for artifact in microfilm.page(results, 0, 10)? {
+        std.sys.Stdio.write_out("${artifact.name} ${artifact.release}  ${artifact.digest}\n")?
+    }
+    microfilm.verify_pin(r, selected, b"fixture")?
+    std.sys.Stdio.write_out("Exact fixture release 1.0.0 integrity verified; no installation.\n")?
+}

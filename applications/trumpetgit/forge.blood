@@ -1,0 +1,258 @@
+namespace trumpetgit.forge
+
+// Blood-native application layer for a full Git forge. These are bounded,
+// local policy/data operations, not network authentication or Git transport.
+// Actor IDs and OID observations MUST be supplied by a trusted future server
+// authentication and Git adapter, never taken unverified from client requests.
+// No filesystem, Git mutation, process execution, or merge is performed here.
+@derive(Copy, Eq, Show)
+pub enum Error { Invalid, Denied, Conflict, Limit, Missing, Closed }
+@derive(Copy, Eq, Show)
+pub enum Role { Reader, Contributor, Maintainer }
+@derive(Copy, Eq, Show)
+pub enum State { Open, Closed }
+@derive(Copy, Eq, Show)
+pub enum Decision { Approve, RequestChanges }
+pub struct Repository { pub owner: str, pub slug: str }
+pub struct Membership { repo: u64, user: str, role: Role }
+pub struct Issue { pub repo: u64, pub author: str, pub title: str, pub body: str, pub state: State }
+pub struct Pull {
+    pub repo: u64
+    pub author: str
+    pub title: str
+    pub base_branch: str
+    pub head_branch: str
+    pub base_oid: str
+    pub head_oid: str
+    pub generation: u64
+    pub state: State
+}
+pub struct Review { pull: u64, reviewer: str, generation: u64, decision: Decision }
+pub struct Forge {
+    repos: Vec<Repository>
+    members: Vec<Membership>
+    issues: Vec<Issue>
+    pulls: Vec<Pull>
+    reviews: Vec<Review>
+}
+pub fn create() -> Forge {
+    Forge {repos:[],members:[],issues:[],pulls:[],reviews:[]}
+}
+priv fn slug(s: str) -> bool {
+    let b: [u8] = s
+    if b.len() == 0 || b.len() > 64 || b[0] == 45 || b[b.len()-1] == 45 { return false }
+    for c in b { if !(c >= 97 && c <= 122 || c >= 48 && c <= 57 || c == 45) { return false } }
+    true
+}
+priv fn title_ok(s: str) -> bool {
+    if s.trim().is_empty() || s.len() > 160 { return false }
+    let b: [u8] = s
+    for c in b { if c < 32 || c == 127 { return false } }
+    true
+}
+priv fn oid_ok(s: str) -> bool {
+    (s.len() == 40 || s.len() == 64) && std.enc.is_lower_hex(s)
+}
+priv fn pair_ok(base: str, head: str) -> bool {
+    oid_ok(base) && oid_ok(head) && base.len() == head.len() && base != head
+}
+priv fn role(f: Forge,repo: u64,actor: str) -> Option<Role> {
+    if repo >= f.repos.len() { return .None }
+    if f.repos[repo].owner == actor { return .Some(.Maintainer) }
+    for m in f.members { if m.repo == repo && m.user == actor { return .Some(m.role) } }
+    .None
+}
+priv fn readable(f: Forge,repo: u64,actor: str) -> bool { role(f,repo,actor).is_some() }
+priv fn writable(f: Forge,repo: u64,actor: str) -> bool {
+    match role(f,repo,actor) { .Some(.Contributor) => true, .Some(.Maintainer) => true, _ => false }
+}
+priv fn maintainer(f: Forge,repo: u64,actor: str) -> bool { role(f,repo,actor) == .Some(.Maintainer) }
+// The trusted authentication layer is responsible for proving actor identity.
+// All repos start private; ownership is immutable in this first model.
+pub fn create_repo(mut f: Forge,actor: str,name: str) -> u64 fails { Error } {
+    if !slug(actor) || !slug(name) { fail .Invalid }
+    if f.repos.len() >= 128 { fail .Limit }
+    for r in f.repos { if r.owner == actor && r.slug == name { fail .Conflict } }
+    let id = f.repos.len()
+    f.repos.push(Repository {owner:actor.clone(),slug:name.clone()})
+    id
+}
+pub fn repository(f: Forge,repo: u64,actor: str) -> Repository fails { Error } {
+    if !readable(f,repo,actor) { fail .Denied }
+    f.repos[repo].clone()
+}
+pub fn grant(mut f: Forge,repo: u64,actor: str,user: str,access: Role) -> () fails { Error } {
+    if repo >= f.repos.len() || f.repos[repo].owner != actor { fail .Denied }
+    if !slug(user) || user == actor { fail .Invalid }
+    for i in 0..f.members.len() {
+        if f.members[i].repo == repo && f.members[i].user == user {
+            if f.members[i].role == .Maintainer && access != .Maintainer {
+                // A later role upgrade must not resurrect approvals granted
+                // before the permission was downgraded.
+                for j in 0..f.reviews.len() {
+                    let review = f.reviews[j]
+                    if review.reviewer == user && f.pulls[review.pull].repo == repo { f.reviews[j].generation = 0 }
+                }
+            }
+            f.members[i].role = access
+            return
+        }
+    }
+    if f.members.len() >= 1024 { fail .Limit }
+    f.members.push(Membership {repo:repo,user:user.clone(),role:access})
+}
+pub fn open_issue(mut f: Forge,repo: u64,actor: str,title: str,body: str) -> u64 fails { Error } {
+    if !writable(f,repo,actor) { fail .Denied }
+    if !title_ok(title) || body.len() > 8192 { fail .Invalid }
+    if f.issues.len() >= 1024 { fail .Limit }
+    let id = f.issues.len()
+    f.issues.push(Issue {repo:repo,author:actor.clone(),title:title.clone(),body:body.clone(),state:.Open})
+    id
+}
+pub fn issue(f: Forge,repo: u64,id: u64,actor: str) -> Issue fails { Error } {
+    if !readable(f,repo,actor) || id >= f.issues.len() || f.issues[id].repo != repo { fail .Denied }
+    f.issues[id].clone()
+}
+pub fn set_issue_state(mut f: Forge,repo: u64,id: u64,actor: str,state: State) -> () fails { Error } {
+    let old = issue(f,repo,id,actor)?
+    if !maintainer(f,repo,actor) && !(writable(f,repo,actor) && old.author == actor) { fail .Denied }
+    f.issues[id].state = state
+}
+// Only simple lowercase branch labels are offered by this preview. The future
+// native Git adapter must validate real refs and bind the observed OIDs to them.
+pub fn open_pull(mut f: Forge,repo: u64,actor: str,title: str,base_branch: str,head_branch: str,base_oid: str,head_oid: str) -> u64 fails { Error } {
+    if !writable(f,repo,actor) { fail .Denied }
+    if !title_ok(title) || !slug(base_branch) || !slug(head_branch) || base_branch == head_branch || !pair_ok(base_oid,head_oid) { fail .Invalid }
+    if f.pulls.len() >= 1024 { fail .Limit }
+    let id = f.pulls.len()
+    f.pulls.push(Pull {repo:repo,author:actor.clone(),title:title.clone(),base_branch:base_branch.clone(),head_branch:head_branch.clone(),base_oid:base_oid.clone(),head_oid:head_oid.clone(),generation:1,state:.Open})
+    id
+}
+pub fn pull(f: Forge,repo: u64,id: u64,actor: str) -> Pull fails { Error } {
+    if !readable(f,repo,actor) || id >= f.pulls.len() || f.pulls[id].repo != repo { fail .Denied }
+    f.pulls[id].clone()
+}
+pub fn set_pull_state(mut f: Forge,repo: u64,id: u64,actor: str,state: State) -> () fails { Error } {
+    let old = pull(f,repo,id,actor)?
+    if !maintainer(f,repo,actor) && !(writable(f,repo,actor) && old.author == actor) { fail .Denied }
+    if old.state != state {
+        if old.generation == std.u64.MAX { fail .Limit }
+        f.pulls[id].generation += 1
+        f.pulls[id].state = state
+    }
+}
+pub fn update_pull_tip(mut f: Forge,repo: u64,id: u64,actor: str,base_oid: str,head_oid: str) -> () fails { Error } {
+    let old = pull(f,repo,id,actor)?
+    if !maintainer(f,repo,actor) && !(writable(f,repo,actor) && old.author == actor) { fail .Denied }
+    if old.state != .Open { fail .Closed }
+    if !pair_ok(base_oid,head_oid) || base_oid.len() != old.base_oid.len() { fail .Invalid }
+    if old.head_oid != head_oid || old.base_oid != base_oid {
+        if old.generation == std.u64.MAX { fail .Limit }
+        f.pulls[id].generation += 1
+        f.pulls[id].head_oid = head_oid.clone()
+        f.pulls[id].base_oid = base_oid.clone()
+    }
+}
+pub fn review(mut f: Forge,repo: u64,id: u64,actor: str,base_oid: str,head_oid: str,decision: Decision) -> () fails { Error } {
+    let p = pull(f,repo,id,actor)?
+    if !maintainer(f,repo,actor) || p.author == actor { fail .Denied }
+    if p.state != .Open { fail .Closed }
+    if p.base_oid != base_oid || p.head_oid != head_oid { fail .Conflict }
+    for i in 0..f.reviews.len() {
+        let r = f.reviews[i]
+        if r.pull == id && r.reviewer == actor && r.generation == p.generation {
+            f.reviews[i].decision = decision
+            return
+        }
+    }
+    if f.reviews.len() >= 4096 { fail .Limit }
+    f.reviews.push(Review {pull:id,reviewer:actor.clone(),generation:p.generation,decision:decision})
+}
+// A review gate, NOT permission to mutate Git. A server must independently
+// authenticate actor, resolve current refs, enforce branch/CI rules, and use
+// atomic expected-ref transactions. Old or downgraded approvals do not count.
+pub fn review_gate(f: Forge,repo: u64,id: u64,actor: str,base_oid: str,head_oid: str) -> bool fails { Error } {
+    let p = pull(f,repo,id,actor)?
+    if !maintainer(f,repo,actor) { fail .Denied }
+    if p.state != .Open || p.base_oid != base_oid || p.head_oid != head_oid { return false }
+    let approved = false
+    for r in f.reviews {
+        if r.pull != id || r.generation != p.generation || !maintainer(f,repo,r.reviewer) { continue }
+        if r.decision == .RequestChanges { return false }
+        if r.decision == .Approve { approved = true }
+    }
+    approved
+}
+
+priv fn a() -> str { "1111111111111111111111111111111111111111" }
+priv fn b() -> str { "2222222222222222222222222222222222222222" }
+priv fn c() -> str { "3333333333333333333333333333333333333333" }
+test "repositories private by default, owner permission, no duplicate names" {
+    let f = create()
+    let repo = create_repo(mut f,"alice","example")?
+    assert (try repository(f,repo,"bob")).is_err()
+    assert (try create_repo(mut f,"alice","example")).is_err()
+    assert (try grant(mut f,repo,"bob","bob",.Maintainer)).is_err()
+    grant(mut f,repo,"alice","bob",.Reader)?
+    assert repository(f,repo,"bob")?.slug == "example"
+    assert (try open_issue(mut f,repo,"bob","Issue","body")).is_err()
+}
+test "issue repo scope and authorized state transitions" {
+    let f = create()
+    let x = create_repo(mut f,"alice","one")?
+    let y = create_repo(mut f,"alice","two")?
+    grant(mut f,x,"alice","bob",.Contributor)?
+    let id = open_issue(mut f,x,"bob","Issue","body")?
+    assert (try issue(f,y,id,"alice")).is_err()
+    assert issue(f,x,id,"alice")?.state == .Open
+    set_issue_state(mut f,x,id,"bob",.Closed)?
+    assert issue(f,x,id,"alice")?.state == .Closed
+    set_issue_state(mut f,x,id,"alice",.Open)?
+    assert issue(f,x,id,"bob")?.state == .Open
+}
+test "review tied to exact base/head and generation; stale and self review rejected" {
+    let f = create()
+    let repo = create_repo(mut f,"alice","one")?
+    grant(mut f,repo,"alice","bob",.Contributor)?
+    let id = open_pull(mut f,repo,"bob","Work","main","feature",a(),b())?
+    assert !review_gate(f,repo,id,"alice",a(),b())?
+    review(mut f,repo,id,"alice",a(),b(),.Approve)?
+    assert review_gate(f,repo,id,"alice",a(),b())?
+    update_pull_tip(mut f,repo,id,"bob",a(),c())?
+    assert !review_gate(f,repo,id,"alice",a(),c())?
+    assert (try review(mut f,repo,id,"alice",a(),b(),.Approve)).is_err()
+    update_pull_tip(mut f,repo,id,"bob",a(),b())?
+    assert !review_gate(f,repo,id,"alice",a(),b())?
+    grant(mut f,repo,"alice","bob",.Maintainer)?
+    assert (try review(mut f,repo,id,"bob",a(),b(),.Approve)).is_err()
+}
+test "changes requested block, role downgrade removes prior approval" {
+    let f = create()
+    let repo = create_repo(mut f,"alice","one")?
+    grant(mut f,repo,"alice","bob",.Contributor)?
+    grant(mut f,repo,"alice","carol",.Maintainer)?
+    let id = open_pull(mut f,repo,"bob","Work","main","feature",a(),b())?
+    review(mut f,repo,id,"alice",a(),b(),.RequestChanges)?
+    review(mut f,repo,id,"carol",a(),b(),.Approve)?
+    assert !review_gate(f,repo,id,"alice",a(),b())?
+    review(mut f,repo,id,"alice",a(),b(),.Approve)?
+    assert review_gate(f,repo,id,"alice",a(),b())?
+    update_pull_tip(mut f,repo,id,"bob",a(),c())?
+    review(mut f,repo,id,"carol",a(),c(),.Approve)?
+    assert review_gate(f,repo,id,"alice",a(),c())?
+    grant(mut f,repo,"alice","carol",.Reader)?
+    assert !review_gate(f,repo,id,"alice",a(),c())?
+    grant(mut f,repo,"alice","carol",.Maintainer)?
+    assert !review_gate(f,repo,id,"alice",a(),c())?
+}
+test "closed or reopened pull never inherits old approvals" {
+    let f = create()
+    let repo = create_repo(mut f,"alice","one")?
+    grant(mut f,repo,"alice","bob",.Contributor)?
+    let id = open_pull(mut f,repo,"bob","Work","main","feature",a(),b())?
+    review(mut f,repo,id,"alice",a(),b(),.Approve)?
+    set_pull_state(mut f,repo,id,"bob",.Closed)?
+    assert !review_gate(f,repo,id,"alice",a(),b())?
+    set_pull_state(mut f,repo,id,"bob",.Open)?
+    assert !review_gate(f,repo,id,"alice",a(),b())?
+}

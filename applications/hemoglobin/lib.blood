@@ -1,0 +1,76 @@
+namespace hemoglobin
+
+// Curated marketplace presentation, not another artifact registry.
+// The caller must supply an independently reviewed, trusted catalog.
+// Registry metadata and a digest are not a publisher signature.
+@derive(Copy, Eq, Show)
+pub enum Platform { Windows, Linux, MacOS }
+@derive(Eq)
+pub struct Listing {
+    pub app: str
+    pub release: str
+    pub platform: Platform
+    pub artifact: str
+    pub artifact_release: str
+}
+@derive(Copy, Eq, Show)
+pub enum Error { InvalidCatalog, DuplicateListing, Unavailable, UnknownArtifact, Integrity }
+
+pub fn validate(registry: know_yourself.Registry, entries: [Listing]) -> () fails { Error } {
+    if entries.len() > 1024 { fail .InvalidCatalog }
+    for i in 0..entries.len() {
+        let e = entries[i]
+        if e.app.is_empty() || e.app.len() > 80 || e.release.is_empty() || e.release.len() > 80 { fail .InvalidCatalog }
+        if know_yourself.lookup(registry, e.artifact, e.artifact_release).is_none() { fail .UnknownArtifact }
+        for j in 0..i {
+            let prior = entries[j]
+            if prior.app == e.app && prior.release == e.release && prior.platform == e.platform { fail .DuplicateListing }
+        }
+    }
+}
+pub fn available(registry: know_yourself.Registry, entries: [Listing], platform: Platform) -> Vec<Listing> fails { Error } {
+    validate(registry, entries)?
+    let out: Vec<Listing> = Vec.with_capacity(entries.len())
+    for entry in entries {
+        if entry.platform == platform { out.push(entry.clone()) }
+    }
+    out
+}
+// Explicit user-selected release/platform only. No latest-version guessing,
+// installer launch, file writes, network calls, or arbitrary executable path.
+pub fn verify_selected(registry: know_yourself.Registry, entries: [Listing], app: str, release: str, platform: Platform, data: [u8]) -> know_yourself.Artifact fails { Error } {
+    validate(registry, entries)?
+    for e in entries {
+        if e.app == app && e.release == release && e.platform == platform {
+            if (try know_yourself.verify(registry, e.artifact, e.artifact_release, data)).is_err() { fail .Integrity }
+            return know_yourself.lookup(registry, e.artifact, e.artifact_release) ?? fail .UnknownArtifact
+        }
+    }
+    fail .Unavailable
+}
+priv fn listing(platform: Platform, artifact: str) -> Listing {
+    Listing { app: "sample", release: "1", platform: platform, artifact: artifact, artifact_release: "1" }
+}
+test "filter platform and verify exact selected artifact bytes" {
+    let r = know_yourself.create()
+    know_yourself.publish(mut r, "sample-win", "1", b"windows")?
+    know_yourself.publish(mut r, "sample-linux", "1", b"linux")?
+    let entries = [listing(.Windows, "sample-win"), listing(.Linux, "sample-linux")]
+    assert available(r, entries, .Windows)?.len() == 1
+    assert available(r, entries, .MacOS)?.len() == 0
+    assert verify_selected(r, entries, "sample", "1", .Windows, b"windows")?.name == "sample-win"
+    assert (try verify_selected(r, entries, "sample", "1", .Linux, b"windows")).is_err()
+}
+test "no automatic fallback or unreviewed release" {
+    let r = know_yourself.create()
+    know_yourself.publish(mut r, "sample-win", "1", b"windows")?
+    let entries = [listing(.Windows, "sample-win")]
+    assert (try verify_selected(r, entries, "sample", "2", .Windows, b"windows")).is_err()
+    assert (try verify_selected(r, entries, "sample", "1", .Linux, b"windows")).is_err()
+}
+test "duplicate selection and missing registered metadata are rejected" {
+    let r = know_yourself.create()
+    know_yourself.publish(mut r, "sample-win", "1", b"windows")?
+    assert (try validate(r, [listing(.Windows, "sample-win"), listing(.Windows, "sample-win")])).is_err()
+    assert (try validate(r, [listing(.Windows, "unknown")])).is_err()
+}

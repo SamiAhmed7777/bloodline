@@ -1,0 +1,9 @@
+Package {
+    name: "veins"
+    version: "0.1.0"
+    caps: []
+    deps: [
+        Dep { name: "bloodflow", source: .Git { url: "https://github.com/SamiAhmed7777/bloodflow.git", rev: "80a262a44f70694f46577bec11b6896751165cdc" } },
+        Dep { name: "pulse", source: .Git { url: "https://github.com/SamiAhmed7777/pulse.git", rev: "6938ab50f2a110b5ff5e992813ade620a5a5f9" } }
+    ]
+}
