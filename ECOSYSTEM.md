@@ -77,7 +77,8 @@ See [native acceptance queue](NATIVE-ACCEPTANCE.md) for the exact-source test ma
 
 Newly approved names: **Hemoglobin** (application marketplace), **Veins**
 (self-hosted cloud application), **Microfilm** (package registry UI), and
-**Heart** (shared desktop GUI framework/application shell). Use functional
+**Heart** (shared desktop GUI framework/application shell), and **TrumpetGit**
+(Git hosting and repository management, elephant symbol). Use functional
 titles for all other new work; do not rename published projects without approval. The former
 provisional Hemoglobin job queue name is retired. Keep the existing crypto
 roadmap and recovery priorities.
@@ -94,7 +95,7 @@ roadmap and recovery priorities.
 | Spreadsheet | BloodCell | Durable typed workbook, dependency recalculation, save/reopen and CSV |
 | System monitoring | Pulse | Bounded local observation and durable incident recovery |
 | Remote desktop | Existing reviewed platform remote-desktop APIs only; no agent execution or covert access | User-consented local disposable session, accessible keyboard controls, disconnect/revoke |
-| Git hosting | Existing Git/Gitea, existing agent-bridge unchanged | Read-only authorized local repository viewer and commit history, no new server or credential scope |
+| TrumpetGit — Git hosting and repository management | Upstream Git reader, existing Git/Gitea; existing agent-bridge unchanged | Read-only authorized local repository viewer and commit history, then reviewed Git hosting integration; elephant symbol; no new server or credential scope |
 | Backup and recovery | Heritage + Bloodline + DripDrop | Independently verified restore of synthetic directory through a separate process |
 | Media player | BloodStream | Authorized local media playback and accessible controls using vetted platform codecs |
 | Calendar and contacts | Standard calendar/contact formats, existing Paper Plane/Volume app integration | Local import/export and search with synthetic fixtures |
@@ -115,3 +116,9 @@ repository where applicable rather than create placeholders. Preserve the
 no-charge rule: no paid CI/services, real funds, live deployment or new
 consensus rules; never disrupt the Classic/TRI7 recovery priority. Hermes
 handles native acceptance in the existing bounded queue, not duplicate jobs.
+
+## Continuing implementation candidates
+
+- [BloodCell PR #1](https://github.com/SamiAhmed7777/bloodcell/pull/1), head `c3474b1c86162f287d05b1608b3e81a6f684b826`: formula-preserving rectangular workbook snapshot, Heritage backup/reopen, strict numeric CSV with upstream csv, value-only export. Five authored tests (unrun); real process restart and native compiler acceptance pending.
+- [Pulse PR #1](https://github.com/SamiAhmed7777/pulse/pull/1), head `d6a8d4e3185c9a8e13acff64d082fe5e800f8780`: validated monitor checkpoints and Heritage revisions preserve incident and recovery streaks. Four authored tests (unrun); an independent bounded Python reference model explored 20,654 transitions, not Blood test evidence. Native/compiler and real process restart pending. Veins keeps its previously reviewed Pulse revision until these gates pass.
+- TrumpetGit is the user-approved name for the Git hosting application. Its symbol must be an elephant. The actual logo and implementation remain to be produced; do not rename existing Git/Gitea repositories or recreate upstream protocol machinery.
