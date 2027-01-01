@@ -35,3 +35,14 @@ publish\Bubble.exe
 ## Acceptance status
 
 The CI suite exercises navigation/address policy and builds the Windows executable. Native interactive GUI and accessibility testing must be performed on a Windows desktop; a successful compile is not GUI acceptance.
+
+## Signed update preview (0.1.1)
+
+The existing Classic TUF verifier is built from pinned public source with a Bubble-only product/channel/package scope. The build adapter verifies the source Git blob identities and preserves the authenticated metadata and package download implementation. No signing secrets or borrowed Triangles trust roots are present.
+
+- Automatic background checks at startup and every six hours when a signed feed is configured; manual Updates button.
+- Updates are accepted only for product bubble, channel preview, platform windows-x64 and package portable-zip. The target name must be Bubble-X.Y.Z-win-x64.zip.
+- Verified metadata high-water identity is saved before staging, and the exact download is checked again. Browser profile files and current binaries are not replaced.
+- Stock preview intentionally has no embedded trust root or configured feed. It therefore performs no update network requests. Automatic extraction, executable launch, and installation are NOT implemented.
+- Before enabling a feed: provision separate offline Bubble root keys, operational signing roles/thresholds/expiry, publish authenticated TUF metadata and versioned ZIP targets over HTTPS, then test key rotation, revocation, expiry, interrupted and corrupt downloads, rollback, and Windows restart/install recovery using disposable profiles. Do not use a CI fixture root for production.
+- The verifier is spawned only while checking or staging; no permanent updater service. A non-Blood Windows host remains necessary in this preview.
