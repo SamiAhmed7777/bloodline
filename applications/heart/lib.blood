@@ -1,0 +1,46 @@
+namespace heart
+
+// Shared application-shell conventions and native UI composition, not a
+// replacement for upstream ui, ui.kit, rendering, focus or accessibility.
+@derive(Copy, Eq, Show)
+pub enum Section { Home, Activity, Settings }
+pub fn section_name(section: Section) -> str {
+    match section {
+        .Home => "Home",
+        .Activity => "Activity",
+        .Settings => "Settings",
+    }
+}
+// The current section is conveyed with text, not color alone.
+pub fn nav_label(section: Section, active: Section) -> str {
+    let name = section_name(section)
+    if section == active { "${name} (current)" } else { name }
+}
+priv fn nav_style(section: Section, active: Section) -> ui.kit.ButtonStyle {
+    ui.kit.ButtonStyle {
+        kind: if section == active { .Primary } else { .Secondary },
+        size: .Lg,
+        fill: true
+    }
+}
+
+// App-specific messages remain owned by the caller. Stable keys preserve
+// focus across redraws; standard upstream buttons provide activation semantics.
+pub fn navigation<Msg>(mut v: ui.View<Msg>, active: Section, move home: Msg, move activity: Msg, move settings: Msg) {
+    ui.kit.button(mut v, "home", nav_label(.Home, active), nav_style(.Home, active), .Dark, move home)
+    ui.kit.button(mut v, "activity", nav_label(.Activity, active), nav_style(.Activity, active), .Dark, move activity)
+    ui.kit.button(mut v, "settings", nav_label(.Settings, active), nav_style(.Settings, active), .Dark, move settings)
+}
+pub fn heading<Msg>(mut v: ui.View<Msg>, text: str, large: bool) {
+    let t = ui.Theme.dark()
+    let pt = if large { 26.0 } else { 20.0 }
+    let st = v.style(ui.Style { color: .Some(t.text), font: ui.Font.sized(pt, ui.FACE_SEMIBOLD) })
+    v.text("page-title", text, st)
+}
+
+test "section labels are explicit and reflect selection" {
+    assert section_name(.Activity) == "Activity"
+    assert nav_label(.Home, .Home) == "Home (current)"
+    assert nav_label(.Settings, .Home) == "Settings"
+    assert nav_label(.Settings, .Settings) == "Settings (current)"
+}
