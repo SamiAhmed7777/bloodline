@@ -1,0 +1,62 @@
+namespace heart_demo
+
+@derive(Copy, Eq)
+enum Msg { Home, Activity, Settings, ToggleLarge, Close }
+@derive(Copy)
+struct State { section: heart.Section = .Home, large: bool = false }
+
+fn draw(s: State, mut v: ui.View<Msg>) {
+    let t = ui.Theme.dark()
+    let root = v.style(ui.Style { bg: .Some(t.bg), pad: ui.Insets.all(24.0) })
+    let body = v.style(ui.Style { color: .Some(t.text), font: ui.Font.sized(if s.large { 20.0 } else { 16.0 }, ui.FACE_USER) })
+    v.col("root", ui.Box { h: .Fill, gap: 16.0, style: root }) { mut v =>
+        v.key(ui.KeyIn.Escape, ui.Mods {}, .Home)
+        v.row("layout", ui.Box { gap: 24.0 }) { mut v =>
+            v.col("navigation", ui.Box { w: .Fixed { pt: 172.0 }, gap: 8.0 }) { mut v =>
+                v.label("Heart")
+                heart.navigation(mut v, s.section, .Home, .Activity, .Settings)
+            }
+            v.col("content", ui.Box { w: .Fill, gap: 12.0 }) { mut v =>
+                heart.heading(mut v, heart.section_name(s.section), s.large)
+                match s.section {
+                    .Home => v.text("welcome", "Shared desktop application shell", body),
+                    .Activity => v.text("activity", "No activity in this offline demo.", body),
+                    .Settings => {
+                        v.text("size", if s.large { "Text size: large" } else { "Text size: normal" }, body)
+                        v.button("larger", if s.large { "Use normal text" } else { "Use larger text" }, .ToggleLarge)
+                    },
+                }
+            }
+        }
+        v.space()
+        v.button("close", "Close demo", .Close)
+    }
+}
+fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
+    match msg {
+        .Home => s.section = .Home,
+        .Activity => s.section = .Activity,
+        .Settings => s.section = .Settings,
+        .ToggleLarge => s.large = !s.large,
+        .Close => cmds.quit(),
+    }
+    move cmds
+}
+pub fn main() -> u8 {
+    provide { ui.WindowHost } { ui.run("Heart - application shell", 720.0, 420.0, State {}, draw, on) }
+}
+test "upstream native scene activates Heart navigation and preferences" {
+    let s = State {}
+    let w = ui.Scene.open<Msg>(128, 720.0, 420.0)
+    let sh = ui.FakeShell {}
+    let _ = w.step_with(s, mut sh, ui.OutlineText {}, draw)
+    let root = ui.key("root").child("layout")
+    w.input_with(mut s, .Activate { id: root.child("navigation").child("settings") }, draw, on)
+    assert s.section == .Settings
+    let _ = w.step_with(s, mut sh, ui.OutlineText {}, draw)
+    w.input_with(mut s, .Activate { id: root.child("content").child("larger") }, draw, on)
+    assert s.large
+    let _ = w.step_with(s, mut sh, ui.OutlineText {}, draw)
+    w.input_with(mut s, .Activate { id: root.child("navigation").child("activity") }, draw, on)
+    assert s.section == .Activity && s.large
+}
