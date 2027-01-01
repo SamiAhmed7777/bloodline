@@ -56,7 +56,7 @@ Seven separate public repositories, 21 passing VM tests and zero lint findings, 
 
 ## Additional application backlog
 
-Do not create placeholder repositories; implement tested domain functionality first and review existing Blood packages before each commit. Names are provisional pending conflict checks: Transfusion (deployment orchestration), Hemoglobin (durable job queue rather than duplicate BloodFlow graph scheduler), Incision (API acceptance testing using existing HTTP and verify packages), Blueprint (application scaffolding and SDK integration rather than duplicating Blood's project creation or OpenAPI features), Lifeblood (CRM), Instinct (authorized read-only computer inventory/administration first), Gather (community forum), Keepsake (photo catalog backed by Heritage), and shared identity (authorization integration over established upstream auth primitives, not custom authentication crypto).
+Do not create placeholder repositories; implement tested domain functionality first and review existing Blood packages before each commit. Names are provisional pending conflict checks: Transfusion (deployment orchestration), unnamed durable job queue (only if not already covered by BloodFlow; Hemoglobin is reserved for the app marketplace), Incision (API acceptance testing using existing HTTP and verify packages), Blueprint (application scaffolding and SDK integration rather than duplicating Blood's project creation or OpenAPI features), Lifeblood (CRM), Instinct (authorized read-only computer inventory/administration first), Gather (community forum), Keepsake (photo catalog backed by Heritage), and shared identity (authorization integration over established upstream auth primitives, not custom authentication crypto).
 
 ## Checkpoint milestone
 
@@ -71,3 +71,42 @@ Do not create placeholder repositories; implement tested domain functionality fi
 [Slides commit](https://github.com/SamiAhmed7777/slides/commit/7bda0f3d4c46275a0e4aa37550e26c722eea89c1) validates ordered immutable notebook revisions, integrates the existing Heritage vault and demonstrates recovered historical revisions and stale-backup rejection. Six VM tests passed, check/lint passed; native disk/process recovery and UI remain unverified.
 
 See [native acceptance queue](NATIVE-ACCEPTANCE.md) for the exact-source test matrix across both roadmaps.
+
+
+## Application expansion — Sami's December 31 direction
+
+Only **Hemoglobin** (application marketplace) and **Veins** (self-hosted cloud
+application) are newly approved names. Use functional titles for all other
+new work; do not rename published projects without approval. The former
+provisional Hemoglobin job queue name is retired. Keep the existing crypto
+roadmap and recovery priorities.
+
+| Function | Reuse / non-duplication | First concrete acceptance |
+| --- | --- | --- |
+| Hemoglobin — application marketplace | Know Yourself immutable registry; upstream package tooling | Curated platform-specific exact-release selection, signature review and verified no-install fixture |
+| Veins — cloud application | BloodFlow, Pulse, Heritage, Bloodline; existing deployment backlog | Offline capacity admission and dependency plan; isolated local simulation, no provider billing |
+| Web browser | Vetted existing browser engine via approved platform integration, upstream UI/HTTP; no duplicate engine | Accessible local HTML navigation and history; no unreviewed privileged bridge |
+| Desktop UI integration | Upstream ui, ui.app, tui; don't create a competing widget toolkit | Reusable application shell and keyboard/screen-reader-tested sample on Windows |
+| Development environment | blood-dev-environment, upstream LSP/compiler/editor integration | Local project open, check/test diagnostics and accessibility |
+| Package registry UI | Know Yourself and official blood pkg; no competing package protocols | Search published immutable test artifacts and verify pinned release |
+| Document editor | Smear/Slides and Heritage; upstream HTML/Markdown | Edit, save, reopen and export a local document without losing revisions |
+| Spreadsheet | BloodCell | Durable typed workbook, dependency recalculation, save/reopen and CSV |
+| System monitoring | Pulse | Bounded local observation and durable incident recovery |
+| Remote desktop | Existing reviewed platform remote-desktop APIs only; no agent execution or covert access | User-consented local disposable session, accessible keyboard controls, disconnect/revoke |
+| Git hosting | Existing Git/Gitea, existing agent-bridge unchanged | Read-only authorized local repository viewer and commit history, no new server or credential scope |
+| Backup and recovery | Heritage + Bloodline + DripDrop | Independently verified restore of synthetic directory through a separate process |
+| Media player | BloodStream | Authorized local media playback and accessible controls using vetted platform codecs |
+| Calendar and contacts | Standard calendar/contact formats, existing Paper Plane/Volume app integration | Local import/export and search with synthetic fixtures |
+| Accessibility suite | SamiOSK and SamiType; upstream UI | Non-invasive keyboard navigation and accessible local sample; no modification to existing private project access |
+
+First source candidates under [applications/](applications/README.md):
+Hemoglobin and Veins. Each has three new integration test blocks (not run
+in this environment). Both use pinned existing dependencies. Staged packages
+are not production deliverables or separate public repository releases.
+A real compiler/native/consumer acceptance report is required before promotion.
+Check the exact existing implementation and PRs for every row before coding.
+For all subsequent rows add real, bounded tested functionality in the existing
+repository where applicable rather than create placeholders. Preserve the
+no-charge rule: no paid CI/services, real funds, live deployment or new
+consensus rules; never disrupt the Classic/TRI7 recovery priority. Hermes
+handles native acceptance in the existing bounded queue, not duplicate jobs.
