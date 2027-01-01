@@ -156,11 +156,11 @@ internal sealed class BrowserWindow : Form
                 if (ActiveView == view) status.Text = "Downloads are disabled in this preview.";
             };
             core.ProcessFailed += (_, e) => { if (ActiveView == view) status.Text = "Engine process failed. Close this tab and try again."; };
-            view.AcceleratorKeyPressed += (_, e) => {
-                if (e.KeyEventKind is not (CoreWebView2KeyEventKind.KeyDown or CoreWebView2KeyEventKind.SystemKeyDown)) return;
-                var key = (Keys)e.VirtualKey | ModifierKeys;
+            view.KeyDown += (_, e) => {
+                var key = e.KeyData;
                 if (!IsShortcut(key)) return;
                 e.Handled = true;
+                e.SuppressKeyPress = true;
                 BeginInvoke(new Action(() => HandleShortcut(key)));
             };
             if (destination is not null && NavigationPolicy.IsWebUrl(destination)) core.Navigate(destination);
