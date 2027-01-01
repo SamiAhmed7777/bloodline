@@ -1,0 +1,119 @@
+namespace trumpetgit
+
+// Local, trusted repository report over the first-party Git reader.
+// No new Git protocol, subprocess invocation, server, authentication,
+// repository mutation, path discovery beyond the explicitly supplied repo,
+// or reading of file contents into the report. The trusted local Git library
+// may follow object-store alternates and linked worktrees. Never point this
+// preview at an untrusted tenant repository or use it as an authorization boundary.
+pub const MAX_HISTORY: u64 = 100
+pub const MAX_SUBJECT: u64 = 512
+@derive(Copy, Eq, Show)
+pub enum Error { InvalidLimit, InvalidReport, ChangedHead }
+pub struct CommitRow { pub oid: str, pub summary: str, pub parent_count: u64 }
+pub struct Report { pub head: Option<str>, pub rows: Vec<CommitRow> }
+
+pub fn check_limit(limit: u64) -> () fails { Error } {
+    if limit == 0 || limit > MAX_HISTORY { fail .InvalidLimit }
+}
+priv fn valid_oid(oid: str) -> bool {
+    (oid.len() == 40 || oid.len() == 64) && std.enc.is_lower_hex(oid)
+}
+// Never split UTF-8 or emit terminal control bytes. Omit overlong subjects;
+// content remains display text and will be escaped at the HTML boundary.
+priv fn display_subject(subject: str) -> str {
+    if subject.len() > MAX_SUBJECT { return "[Subject omitted: too long]" }
+    let raw: [u8] = subject
+    for byte in raw {
+        if byte < 32 || byte == 127 { return "[Subject omitted: control character]" }
+    }
+    subject.clone()
+}
+pub fn history(repo_path: str,limit: u64) -> Report needs { std.sys.Fs } fails { Error, git.Error, std.sys.IoError } {
+    check_limit(limit)?
+    let repo = git.open(repo_path)?
+    let first = git.refs.resolve_head(repo)?
+    let .Some(head) = first else {
+        if git.refs.resolve_head(repo)?.is_some() { fail Error.ChangedHead }
+        return Report {head:.None,rows:[]}
+    }
+    let store = git.object.Store.open(repo)?
+    let walk = git.rev.Walk.new(git.rev.WalkOptions {first_parent:true,max_count:limit,max_visited:512})
+    walk.push(head)
+    let entries = walk.walk(mut store)?
+    if entries.len() == 0 || entries.len() > limit || entries[0].oid != head { fail Error.InvalidReport }
+    // Ref movement detection, not an atomic repository snapshot or independent
+    // verification of the Git object graph. No report on an observed change.
+    if git.refs.resolve_head(repo)? != first { fail Error.ChangedHead }
+    let rows: Vec<CommitRow> = Vec.with_capacity(entries.len())
+    for e in entries {
+        rows.push(CommitRow {oid:e.oid.to_hex(),summary:display_subject(e.commit.summary),parent_count:e.commit.parents.len()})
+    }
+    Report {head:.Some(head.to_hex()),rows:move rows}
+}
+pub fn validate(report: Report) -> () fails { Error } {
+    if report.rows.len() > MAX_HISTORY { fail .InvalidReport }
+    match report.head {
+        .None => { if report.rows.len() != 0 { fail .InvalidReport } },
+        .Some(head) => {
+            if !valid_oid(head) || report.rows.len() == 0 || report.rows[0].oid != head { fail .InvalidReport }
+            for i in 0..report.rows.len() {
+                let row = report.rows[i]
+                if !valid_oid(row.oid) || row.oid.len() != head.len() { fail .InvalidReport }
+                for j in 0..i { if report.rows[j].oid == row.oid { fail .InvalidReport } }
+            }
+        },
+    }
+}
+// Static, original visual layout. No active script, remote image, URL from
+// repository data, or dynamic HTML interpolation. The generic upstream HTML
+// escape implementation owns untrusted text escaping; no homemade sanitizer.
+pub fn render(report: Report) -> str fails { Error } {
+    validate(report)?
+    let out = std.bytes.Bytes.with_capacity(4096)
+    out.push_str("<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>TrumpetGit | Local history</title><style>body{margin:0;background:#f5f3ee;color:#25323a;font:1rem/1.55 system-ui,sans-serif}header{background:#163b3d;color:white;padding:1rem 1.5rem;font-size:1.35rem;font-weight:700}main{max-width:48rem;margin:auto;padding:1.5rem}h1{font-size:1.8rem}ol{padding-left:1.5rem}li{background:white;border:1px solid #d7dfda;border-radius:8px;padding:.9rem;margin:.65rem 0}strong,code{overflow-wrap:anywhere}code{display:block;color:#245c60;font-size:.9rem}small{color:#45545a}.skip{position:absolute;left:-9999px}.skip:focus{position:static;background:white;color:#163b3d}</style></head><body><a class=\"skip\" href=\"#main\">Skip to content</a><header><span aria-hidden=\"true\">🐘 </span>TrumpetGit</header><main id=\"main\"><h1>Local commit history</h1><p>Read-only first-parent history. No remote connection or repository changes.</p>")
+    if report.head.is_none() {
+        out.push_str("<p>No commits yet.</p>")
+    } else {
+        out.push_str("<ol>")
+        for row in report.rows {
+            out.push_str("<li><strong>")
+            html.escape_text_into(display_subject(row.summary),mut out)
+            out.push_str("</strong><code>")
+            html.escape_text_into(row.oid,mut out)
+            out.push_str("</code><small>Parents: ${row.parent_count}</small></li>")
+        }
+        out.push_str("</ol>")
+    }
+    out.push_str("</main></body></html>\n")
+    out.into_str_lossy()
+}
+priv fn example_oid() -> str { "1111111111111111111111111111111111111111" }
+test "empty repository report is explicit and branded" {
+    let report = Report {head:.None,rows:[]}
+    let page = render(report)?
+    assert page.contains("TrumpetGit")
+    assert page.contains("No commits yet.")
+}
+test "commit subject markup is escaped, not treated as executable HTML" {
+    let oid = example_oid()
+    let report = Report {head:.Some(oid.clone()),rows:[CommitRow {oid:oid,summary:"<script>alert(1)</script> & example",parent_count:1}].to_vec()}
+    let page = render(report)?
+    assert !page.contains("<script>")
+    assert page.contains("&lt;script")
+    assert page.contains("&amp; example")
+}
+test "head mismatch, duplicate commits, and invalid object identities rejected" {
+    let oid = example_oid()
+    let row = CommitRow {oid:oid.clone(),summary:"Demo",parent_count:0}
+    assert (try render(Report {head:.None,rows:[row.clone()].to_vec()})).is_err()
+    assert (try render(Report {head:.Some(oid.clone()),rows:[row.clone(),row.clone()].to_vec()})).is_err()
+    assert (try render(Report {head:.Some("not-oid"),rows:[row].to_vec()})).is_err()
+}
+test "bounded limit and control-character display policy" {
+    check_limit(1)?
+    check_limit(100)?
+    assert (try check_limit(0)).is_err()
+    assert (try check_limit(101)).is_err()
+    assert display_subject("line\nnext") == "[Subject omitted: control character]"
+}
