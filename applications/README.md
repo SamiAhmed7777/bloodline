@@ -2,7 +2,7 @@
 
 Distinct packages staged in the existing ecosystem roadmap repository pending
 native validation and separate repository publication. No duplication of the
-registry, scheduler or monitor. No runtime infrastructure or paid APIs.
+registry, scheduler, monitor, package manager or UI toolkit. No runtime infrastructure or paid APIs.
 
 - **Hemoglobin** is the marketplace: reviewed release/platform selection
   and exact artifact-byte verification against Know Yourself. It does not
@@ -11,7 +11,22 @@ registry, scheduler or monitor. No runtime infrastructure or paid APIs.
   and dependency planning through BloodFlow and Pulse. It does not provision,
   deploy, monitor remotely, execute commands or manage production services.
 
-Each package has three authored integration tests, not run yet. In each
+- **Microfilm** is package discovery: read-only search snapshots, bounded
+  pages, and explicitly selected artifact metadata/byte integrity through
+  Know Yourself. Four authored library tests and a runnable synthetic CLI
+  consumer. No competing registry protocol, package installation, signing
+  or connection to a real package catalog.
+- **Heart** is a shared application shell: reusable typed navigation,
+  accessible labels with an explicit current state, large buttons and
+  headings, composed with the official Blood `ui` and `ui.kit` packages.
+  One authored shell label test and a separate Heart demo package with
+  one headless scene interaction test. Demo uses native windows via upstream
+  host, with keyboard activation, Escape to Home and text size preference.
+  No custom render engine, global input capture or desktop automation.
+
+There are twelve authored test blocks in total across Hemoglobin (3),
+Veins (3), Microfilm (4), Heart (1), and Heart demo (1); none have yet been
+run in the authoring workspace. In each
 package directory, use pinned official Blood 0.0.27 b574eb11 and Clang 16+:
 
     blood pkg lock
@@ -19,6 +34,21 @@ package directory, use pinned official Blood 0.0.27 b574eb11 and Clang 16+:
     blood lint
     blood test --engine vm
     blood test --engine native
+
+For the Microfilm CLI: `blood build microfilm.main -o microfilm-demo`
+and run that executable. Inspect the two explicit synthetic releases and
+the exact-pin integrity result; no installation should occur.
+
+For Heart, build the `heart-demo` package with
+`blood build heart_demo.main -o heart-demo`; use an isolated, renderer-capable
+desktop to launch, navigate, toggle larger text, use keyboard Tab/Shift+Tab
+and Escape, close normally, and verify accessible names/current-state text
+with the platform screen reader. Record scene tests separately from live
+GUI/assistive-technology tests. Blood v0.0.27 [ui README](https://github.com/anomalyco/blood/blob/v0.0.27/pkg/ui/README.md)
+documents Linux Clang 19+ and Vulkan/wgpu/desktop development dependencies for
+the GUI, and [Windows support](https://github.com/anomalyco/blood/blob/v0.0.27/docs/windows-bootstrap.md)
+as experimental. Do not install paid software or claim cross-platform acceptance
+unless actually exercised; headless-only jobs must report GUI as blocked.
 
 Hermes: record exact source SHA, lockfile/dependency identities, command
 exit codes and counts, and distinguish actual compiled native execution from
