@@ -8,7 +8,7 @@
     <Nullable>enable</Nullable>
     <AssemblyName>Bubble</AssemblyName>
     <RootNamespace>Bubble</RootNamespace>
-    <Version>0.1.1-preview.1</Version>
+    <Version>0.1.2-preview.1</Version>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
   </PropertyGroup>
   <ItemGroup>
