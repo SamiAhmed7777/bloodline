@@ -1,4 +1,4 @@
-# Bubble — Windows preview 0.1.2
+# Bubble — Windows preview 0.1.3
 
 An original Windows browser shell using WinForms and the Microsoft Edge WebView2 Chromium runtime. This is a real web rendering host, **not yet a Blood-native executable**. The next milestone is an audited Heart/Blood native host integration; Chrome Web Store compatibility is not implemented or promised.
 
@@ -55,6 +55,14 @@ The existing Classic TUF verifier is built from pinned public source with a Bubb
 - Bookmarks are only recorded on user action; stored separately in BubblePreview/Shell/bookmarks.json. Common authentication callback addresses are rejected; no automatic browsing history, session URL recording, cookie export, or credential import. Invalid or concurrently changed bookmark storage fails closed.
 - Persistent cookies remain under the existing WebView2 profile. This does not establish that any particular login provider supports embedded Chromium. Use the original sign-in method; never evade provider checks or copy authentication cookies. The unsigned developer preview is not yet approved for your real account.
 - Downloads, permission prompts and password storage are still disabled. ChatGPT login, file attachments, accessibility, memory, certificate handling, popup lifecycle and update installation need native acceptance. PR #4 remains the Blood-native policy work; this is the transitional Windows shell, not a native Blood rendering engine.
+
+## Find and reopen (0.1.3)
+
+- Ctrl+F (or View → Find in page) opens Bubble's own find bar: the query is trimmed, control characters are dropped and it is capped at 128 characters. Matching is case-insensitive and every match is highlighted. Enter, F3 or Next steps forward; Shift+Enter or Previous steps back; Esc or Close hides the bar and returns focus to the page. The result counter reads "3 of 12" or "No matches".
+- Find is scoped to the current document: it stops and closes when you switch tabs or the page navigates. The built-in Chromium find bar is suppressed so only Bubble's bar appears.
+- Ctrl+Shift+T (or Browse → Reopen closed tab) reopens the most recently closed page, up to the last 10. The list lives in memory only: it records only pages you closed yourself with Ctrl+W or the Close button, never popups that close themselves, and it is cleared when Bubble exits. Nothing about closed tabs is written to disk.
+- Both features need native Windows acceptance: keyboard focus inside a page and inside the find box, SamiOSK, high contrast, and 125/150/200% scaling.
+- The same rules now exist as Blood-native policy in `native/lib.blood` (`find_query`, `find_position`, `closed_page_recordable`, `closed_stack_after_push`, `reopen_action`) with Blood VM tests; that policy is not yet wired to the preview (see `native/README.md`).
 
 ### Native Windows acceptance (no live credentials)
 

@@ -6,7 +6,7 @@ on:
       - 'applications/bubble/**'
       - '.github/workflows/bubble-windows-preview.yml'
   pull_request:
-    branches: [feat/bubble-windows-preview, feat/bubble-updater-preview]
+    branches: [feat/bubble-windows-preview, feat/bubble-updater-preview, feat/bubble-daily-browser]
     paths:
       - 'applications/bubble/**'
       - '.github/workflows/bubble-windows-preview.yml'

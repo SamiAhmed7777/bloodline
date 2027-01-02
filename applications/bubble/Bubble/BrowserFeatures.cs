@@ -8,6 +8,18 @@ internal static class BrowserFeatures
 {
     public const string ChatGptUrl = "https://chatgpt.com/";
     public const int MaxBookmarks = 100;
+    public const int MaxFindLength = 128;
+
+    public static string? NormalizeFindQuery(string? input)
+    {
+        if (input is null) return null;
+        var value = new string(input.Where(c => !char.IsControl(c)).ToArray()).Trim();
+        if (value.Length == 0) return null;
+        return value.Length > MaxFindLength ? value[..MaxFindLength] : value;
+    }
+
+    public static string FindStatus(int matchCount, int activeMatchIndex) =>
+        matchCount <= 0 ? "No matches" : $"{Math.Clamp(activeMatchIndex, 1, matchCount)} of {matchCount}";
     public static bool AllowPopup(bool userInitiated, string url) =>
         userInitiated && url.Length <= 4096 && !url.Any(char.IsControl) &&
         (url == "about:blank" || NavigationPolicy.IsWebUrl(url));
@@ -41,6 +53,34 @@ internal static class BrowserFeatures
         if (label.Length > 100) label = label[..100];
         return new Bookmark(label, uri.AbsoluteUri);
     }
+}
+
+// In-memory only: closed pages are never written to disk and the list is gone when Bubble exits.
+internal sealed class ClosedTabStack
+{
+    public const int Capacity = 10;
+    private readonly List<string> urls = new();
+    public int Count => urls.Count;
+
+    public bool Push(string url)
+    {
+        if (url.Length > 4096 || url.Any(char.IsControl) || !NavigationPolicy.IsWebUrl(url)) return false;
+        urls.Add(new Uri(url).AbsoluteUri);
+        if (urls.Count > Capacity) urls.RemoveAt(0);
+        return true;
+    }
+
+    public string? Pop()
+    {
+        if (urls.Count == 0) return null;
+        var url = urls[^1];
+        urls.RemoveAt(urls.Count - 1);
+        return url;
+    }
+
+    public string? Peek() => urls.Count == 0 ? null : urls[^1];
+
+    public void Clear() => urls.Clear();
 }
 
 internal sealed class BookmarkStore

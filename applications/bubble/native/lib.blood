@@ -1,0 +1,190 @@
+namespace bubble_native
+
+// Pure application policy: no renderer, OS hooks, process spawning, or extension
+// execution. The host must supply fresh, trusted observations and recheck them
+// before applying an asynchronous engine command.
+@derive(Copy, Eq, Show)
+pub enum Activity { Unknown, Quiet, Protected }
+
+@derive(Copy, Eq, Show)
+pub enum MemoryAction { KeepNormal, LowerTarget, RequestSuspend }
+
+@derive(Copy, Eq, Show)
+pub struct TabObservation {
+    pub selected: bool = false
+    pub activity: Activity = .Unknown
+    pub idle_seconds: u64 = 0
+    pub memory_saver: bool = true
+    pub auto_suspend: bool = false
+}
+
+// No destructive discard. Protected includes audio, capture, downloads,
+// unsaved editing, pinned tabs and extension activity. Unknown fails safe.
+// Lowering target is conservative and suspend is separately opt-in.
+pub fn memory_action(t: TabObservation) -> MemoryAction {
+    if !t.memory_saver || t.selected || t.activity != .Quiet { return .KeepNormal }
+    if t.idle_seconds >= 600 && t.auto_suspend { return .RequestSuspend }
+    if t.idle_seconds >= 30 { return .LowerTarget }
+    .KeepNormal
+}
+
+// A command computed before a tab switch or activity change is stale.
+// Native host increments generation on activation, navigation, activity
+// changes, or settings changes and validates again on completion.
+pub fn current_action(command_generation: u64, observed_generation: u64, requested: MemoryAction, observed: TabObservation) -> MemoryAction {
+    if command_generation != observed_generation { return .KeepNormal }
+    let live = memory_action(observed)
+    if live != requested { return .KeepNormal }
+    live
+}
+
+@derive(Copy, Eq, Show)
+pub enum ExtensionSource { LocalUnpacked, Store }
+
+@derive(Copy, Eq, Show)
+pub enum EngineExtensionSupport { None, Unpacked, VerifiedStore }
+
+@derive(Copy, Eq, Show)
+pub enum ExtensionDecision { Unsupported, NeedsReview, EligibleForEngine }
+
+@derive(Copy, Eq, Show)
+pub struct ExtensionCandidate {
+    pub source: ExtensionSource = .LocalUnpacked
+    pub engine: EngineExtensionSupport = .None
+    pub manifest_version: u8 = 0
+    pub manifest_valid: bool = false
+    pub permissions_reviewed: bool = false
+    pub user_confirmed: bool = false
+    pub exact_content_reviewed: bool = false
+}
+
+// Eligibility is not installation. The adapter must verify the exact
+// manifest/content, publisher and permissions using the engine's supported
+// mechanisms; no automatic installation, store bypass or privilege grant.
+pub fn extension_decision(e: ExtensionCandidate) -> ExtensionDecision {
+    if !e.manifest_valid || e.manifest_version != 3 || e.engine == .None { return .Unsupported }
+    if e.source == .Store && e.engine != .VerifiedStore { return .Unsupported }
+    if !e.permissions_reviewed || !e.user_confirmed || !e.exact_content_reviewed { return .NeedsReview }
+    .EligibleForEngine
+}
+
+pub const MAX_FIND_LENGTH: u64 = 128
+pub const CLOSED_TAB_CAPACITY: u64 = 10
+pub const MAX_URL_LENGTH: u64 = 4096
+
+@derive(Copy, Eq, Show)
+pub enum FindQuery { Empty, Searchable }
+
+// A find query is searchable only when something survives dropping control
+// characters and trimming. The host caps it at MAX_FIND_LENGTH before use and
+// the engine call stays scoped to the current document.
+pub fn find_query(trimmed_len: u64) -> FindQuery {
+    if trimmed_len == 0 { return .Empty }
+    .Searchable
+}
+
+// The find bar reads "N of M" with a 1-based position clamped into the match
+// count; zero means the bar shows "No matches".
+pub fn find_position(match_count: u64, active_index: u64) -> u64 {
+    if match_count == 0 { return 0 }
+    if active_index == 0 { return 1 }
+    if active_index > match_count { return match_count }
+    active_index
+}
+
+@derive(Copy, Eq, Show)
+pub enum PageScheme { Web, Local, Script, Other }
+
+@derive(Copy, Eq, Show)
+pub enum ClosedPage { Recorded, Rejected }
+
+@derive(Copy, Eq, Show)
+pub struct ClosedPageCandidate {
+    pub scheme: PageScheme = .Other
+    pub user_initiated: bool = false
+    pub has_credentials: bool = false
+    pub has_control: bool = false
+    pub length: u64 = 0
+}
+
+// Only pages the user closed themselves, with an ordinary web URL, may be
+// recorded for reopen. The stack is in memory only and drops the oldest entry
+// once it holds CLOSED_TAB_CAPACITY pages.
+pub fn closed_page_recordable(c: ClosedPageCandidate) -> ClosedPage {
+    if !c.user_initiated || c.scheme != .Web || c.has_credentials || c.has_control || c.length == 0 || c.length > MAX_URL_LENGTH { return .Rejected }
+    .Recorded
+}
+
+pub fn closed_stack_after_push(count: u64) -> u64 {
+    if count >= CLOSED_TAB_CAPACITY { return CLOSED_TAB_CAPACITY }
+    count + 1
+}
+
+@derive(Copy, Eq, Show)
+pub enum ReopenAction { NothingToReopen, ReopenMostRecent }
+
+pub fn reopen_action(stack_len: u64) -> ReopenAction {
+    if stack_len == 0 { return .NothingToReopen }
+    .ReopenMostRecent
+}
+
+test "active and unknown tabs keep their normal target" {
+    assert memory_action(TabObservation { selected: true, activity: .Quiet, idle_seconds: 1000, auto_suspend: true }) == .KeepNormal
+    assert memory_action(TabObservation { activity: .Unknown, idle_seconds: 1000, auto_suspend: true }) == .KeepNormal
+    assert memory_action(TabObservation { activity: .Protected, idle_seconds: 1000, auto_suspend: true }) == .KeepNormal
+}
+test "background quiet tab targets are bounded by time and preferences" {
+    assert memory_action(TabObservation { activity: .Quiet, idle_seconds: 29 }) == .KeepNormal
+    assert memory_action(TabObservation { activity: .Quiet, idle_seconds: 30 }) == .LowerTarget
+    assert memory_action(TabObservation { activity: .Quiet, idle_seconds: 600 }) == .LowerTarget
+    assert memory_action(TabObservation { activity: .Quiet, idle_seconds: 599, auto_suspend: true }) == .LowerTarget
+    assert memory_action(TabObservation { activity: .Quiet, idle_seconds: 600, auto_suspend: true }) == .RequestSuspend
+    assert memory_action(TabObservation { activity: .Quiet, idle_seconds: 1000, memory_saver: false, auto_suspend: true }) == .KeepNormal
+}
+test "stale suspension decisions never apply to reactivated or protected tabs" {
+    let t = TabObservation { activity: .Quiet, idle_seconds: 601, auto_suspend: true }
+    assert current_action(5, 5, .RequestSuspend, t) == .RequestSuspend
+    assert current_action(5, 6, .RequestSuspend, t) == .KeepNormal
+    assert current_action(5, 5, .RequestSuspend, TabObservation { selected: true, activity: .Quiet, idle_seconds: 601, auto_suspend: true }) == .KeepNormal
+    assert current_action(5, 5, .RequestSuspend, TabObservation { activity: .Protected, idle_seconds: 601, auto_suspend: true }) == .KeepNormal
+}
+test "unknown extension engines and unsupported store installations fail closed" {
+    assert extension_decision(ExtensionCandidate {}) == .Unsupported
+    assert extension_decision(ExtensionCandidate { engine: .Unpacked, source: .Store, manifest_version: 3, manifest_valid: true, permissions_reviewed: true, user_confirmed: true, exact_content_reviewed: true }) == .Unsupported
+    assert extension_decision(ExtensionCandidate { engine: .Unpacked, manifest_version: 2, manifest_valid: true }) == .Unsupported
+}
+test "local manifest v3 extension needs exact content and explicit permission consent" {
+    assert extension_decision(ExtensionCandidate { engine: .Unpacked, manifest_version: 3, manifest_valid: true }) == .NeedsReview
+    assert extension_decision(ExtensionCandidate { engine: .Unpacked, manifest_version: 3, manifest_valid: true, permissions_reviewed: true, user_confirmed: true }) == .NeedsReview
+    assert extension_decision(ExtensionCandidate { engine: .Unpacked, manifest_version: 3, manifest_valid: true, permissions_reviewed: true, user_confirmed: true, exact_content_reviewed: true }) == .EligibleForEngine
+}
+test "empty find queries are not searchable" {
+    assert find_query(0) == .Empty
+    assert find_query(1) == .Searchable
+    assert find_query(MAX_FIND_LENGTH) == .Searchable
+}
+test "find counter stays inside the match count" {
+    assert find_position(0, 0) == 0
+    assert find_position(1, 0) == 1
+    assert find_position(12, 3) == 3
+    assert find_position(12, 0) == 1
+    assert find_position(12, 99) == 12
+}
+test "only plain web pages the user closed may be reopened" {
+    assert closed_page_recordable(ClosedPageCandidate { scheme: .Web, user_initiated: true, length: 24 }) == .Recorded
+    assert closed_page_recordable(ClosedPageCandidate { scheme: .Web, length: 24 }) == .Rejected
+    assert closed_page_recordable(ClosedPageCandidate { scheme: .Script, user_initiated: true, length: 24 }) == .Rejected
+    assert closed_page_recordable(ClosedPageCandidate { scheme: .Local, user_initiated: true, length: 24 }) == .Rejected
+    assert closed_page_recordable(ClosedPageCandidate { scheme: .Web, user_initiated: true, has_credentials: true, length: 24 }) == .Rejected
+    assert closed_page_recordable(ClosedPageCandidate { scheme: .Web, user_initiated: true, has_control: true, length: 24 }) == .Rejected
+    assert closed_page_recordable(ClosedPageCandidate { scheme: .Web, user_initiated: true, length: 0 }) == .Rejected
+    assert closed_page_recordable(ClosedPageCandidate { scheme: .Web, user_initiated: true, length: MAX_URL_LENGTH + 1 }) == .Rejected
+}
+test "closed tab stack is bounded and empty means nothing to reopen" {
+    assert closed_stack_after_push(0) == 1
+    assert closed_stack_after_push(9) == CLOSED_TAB_CAPACITY
+    assert closed_stack_after_push(10) == CLOSED_TAB_CAPACITY
+    assert closed_stack_after_push(50) == CLOSED_TAB_CAPACITY
+    assert reopen_action(0) == .NothingToReopen
+    assert reopen_action(1) == .ReopenMostRecent
+}

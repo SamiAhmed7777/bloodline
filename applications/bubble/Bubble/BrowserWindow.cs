@@ -1,4 +1,5 @@
 using System.Drawing;
+using System.Runtime.InteropServices;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 
@@ -20,8 +21,15 @@ internal sealed class BrowserWindow : Form
     private readonly ToolStripMenuItem bookmarkMenu = new("Bookmarks");
     private readonly Label site = new() { Dock = DockStyle.Fill, AutoEllipsis = true, AccessibleName = "Current site and connection scheme",
         TextAlign = ContentAlignment.MiddleLeft, Padding = new(10, 0, 0, 0) };
+    private readonly TableLayoutPanel findBar = new() { Dock = DockStyle.Fill, ColumnCount = 5, RowCount = 1, Margin = new(0), Visible = false, AccessibleName = "Find bar" };
+    private readonly RowStyle findRow = new(SizeType.Absolute, 0);
+    private readonly TextBox findBox = new() { Dock = DockStyle.Fill, AccessibleName = "Find in page", MaxLength = BrowserFeatures.MaxFindLength, Margin = new(4, 6, 4, 4) };
+    private readonly Label findStatus = new() { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, AutoEllipsis = true, AccessibleName = "Find results" };
+    private readonly Button findPrevious = MakeButton("Previous"), findNext = MakeButton("Next"), findClose = MakeButton("Close");
+    private readonly ClosedTabStack closedTabs = new();
     private CoreWebView2Environment? environment;
-    private bool starting, shuttingDown;
+    private bool starting, shuttingDown, findActive;
+    private int findRequest;
     private WebView2? ActiveView => tabs.SelectedTab is { } page && views.TryGetValue(page, out var view) && !view.IsDisposed ? view : null;
     private CoreWebView2? ActiveCore => ActiveView?.CoreWebView2;
 
@@ -32,11 +40,12 @@ internal sealed class BrowserWindow : Form
         Size = new(1180, 800);
         MinimumSize = new(760, 420);
         StartPosition = FormStartPosition.CenterScreen;
-        var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 5, Padding = new(5), BackColor = SystemColors.Control };
+        var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 6, Padding = new(5), BackColor = SystemColors.Control };
         layout.ColumnStyles.Add(new(SizeType.Percent, 100));
         layout.RowStyles.Add(new(SizeType.Absolute, 30));
         layout.RowStyles.Add(new(SizeType.Absolute, 52));
         layout.RowStyles.Add(new(SizeType.Absolute, 26));
+        layout.RowStyles.Add(findRow);
         layout.RowStyles.Add(new(SizeType.Percent, 100));
         layout.RowStyles.Add(new(SizeType.Absolute, 31));
         var bar = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 9, RowCount = 1, Margin = new(0) };
@@ -55,18 +64,31 @@ internal sealed class BrowserWindow : Form
         file.DropDownItems.Add("Open ChatGPT", null, (_, _) => { _ = AddTab(BrowserFeatures.ChatGptUrl); });
         file.DropDownItems.Add("New tab", null, (_, _) => { _ = AddTab(); });
         file.DropDownItems.Add("Close tab", null, (_, _) => CloseTab());
+        file.DropDownItems.Add("Reopen closed tab (Ctrl + Shift + T)", null, (_, _) => ReopenClosedTab());
         var viewMenu = new ToolStripMenuItem("View");
+        viewMenu.DropDownItems.Add("Find in page (Ctrl + F)", null, (_, _) => OpenFindBar());
         viewMenu.DropDownItems.Add("Zoom in (Ctrl + plus)", null, (_, _) => Zoom(1));
         viewMenu.DropDownItems.Add("Zoom out (Ctrl + minus)", null, (_, _) => Zoom(-1));
         viewMenu.DropDownItems.Add("Reset zoom (Ctrl + 0)", null, (_, _) => Zoom(0));
         menu.Items.AddRange(new ToolStripItem[] { file, bookmarkMenu, viewMenu });
         bookmarkMenu.DropDownOpening += (_, _) => BuildBookmarksMenu();
         BuildBookmarksMenu();
+        findBar.ColumnStyles.Add(new(SizeType.Percent, 100));
+        findBar.ColumnStyles.Add(new(SizeType.Absolute, 96));
+        foreach (var width in new[] { 76, 68, 62 }) findBar.ColumnStyles.Add(new(SizeType.Absolute, width));
+        findBar.RowStyles.Add(new(SizeType.Percent, 100));
+        Control[] findItems = [findBox, findStatus, findPrevious, findNext, findClose];
+        for (var i = 0; i < findItems.Length; i++)
+        {
+            findItems[i].TabIndex = i;
+            findBar.Controls.Add(findItems[i], i, 0);
+        }
         layout.Controls.Add(menu, 0, 0);
         layout.Controls.Add(bar, 0, 1);
         layout.Controls.Add(site, 0, 2);
-        layout.Controls.Add(tabs, 0, 3);
-        layout.Controls.Add(status, 0, 4);
+        layout.Controls.Add(findBar, 0, 3);
+        layout.Controls.Add(tabs, 0, 4);
+        layout.Controls.Add(status, 0, 5);
         MainMenuStrip = menu;
         Controls.Add(layout);
         back.Click += (_, _) => { if (ActiveCore is { CanGoBack: true } c) c.GoBack(); };
@@ -76,7 +98,15 @@ internal sealed class BrowserWindow : Form
         go.Click += (_, _) => NavigateAddress();
         add.Click += async (_, _) => { await AddTab(); };
         close.Click += (_, _) => CloseTab();
-        tabs.SelectedIndexChanged += (_, _) => RefreshChrome(true, true);
+        findBox.TextChanged += (_, _) => ApplyFind();
+        findBox.KeyDown += (_, e) => {
+            if (e.KeyCode == Keys.Enter) { e.Handled = true; e.SuppressKeyPress = true; StepFind(e.Shift ? -1 : 1); }
+            else if (e.KeyCode == Keys.Escape) { e.Handled = true; e.SuppressKeyPress = true; CloseFindBar(true); }
+        };
+        findPrevious.Click += (_, _) => StepFind(-1);
+        findNext.Click += (_, _) => StepFind(1);
+        findClose.Click += (_, _) => CloseFindBar(true);
+        tabs.SelectedIndexChanged += (_, _) => { if (findBar.Visible) CloseFindBar(false); RefreshChrome(true, true); };
         address.KeyDown += (_, e) => {
             if (e.KeyCode == Keys.Enter) { e.Handled = true; e.SuppressKeyPress = true; NavigateAddress(); }
             else if (e.KeyCode == Keys.Escape) { e.SuppressKeyPress = true; RefreshChrome(true, true); }
@@ -84,7 +114,7 @@ internal sealed class BrowserWindow : Form
         updates.Click += async (_, _) => await CheckUpdates(true);
         updateTimer.Tick += async (_, _) => await CheckUpdates(false);
         Shown += async (_, _) => { updateTimer.Start(); _ = CheckUpdates(false); await Initialize(); };
-        FormClosing += (_, _) => { shuttingDown = true; updateTimer.Stop(); updater.Dispose(); };
+        FormClosing += (_, _) => { shuttingDown = true; updateTimer.Stop(); updater.Dispose(); closedTabs.Clear(); };
         FormClosed += (_, _) => updateTimer.Dispose();
         RefreshChrome(true);
     }
@@ -168,7 +198,13 @@ internal sealed class BrowserWindow : Form
                 }
                 else if (ActiveView == view) status.Text = "Loading…";
             };
-            core.SourceChanged += (_, _) => { if (ActiveView == view) RefreshChrome(true); };
+            core.SourceChanged += (_, _) => {
+                if (ActiveView != view) return;
+                if (findBar.Visible) CloseFindBar(false);
+                RefreshChrome(true);
+            };
+            core.Find.MatchCountChanged += (_, _) => { if (ActiveCore == core) UpdateFindStatus(); };
+            core.Find.ActiveMatchIndexChanged += (_, _) => { if (ActiveCore == core) UpdateFindStatus(); };
             core.HistoryChanged += (_, _) => { if (ActiveView == view) RefreshChrome(false); };
             core.DocumentTitleChanged += (_, _) => {
                 var label = core.Source == "about:blank" ? "New tab" : core.DocumentTitle;
@@ -269,7 +305,114 @@ internal sealed class BrowserWindow : Form
 
     private void CloseTab()
     {
-        if (tabs.SelectedTab is { } page) ClosePage(page);
+        if (tabs.SelectedTab is not { } page) return;
+        if (!shuttingDown && ActiveCore is { Source: var source }) closedTabs.Push(source);
+        ClosePage(page);
+    }
+
+    private void ReopenClosedTab()
+    {
+        if (closedTabs.Peek() is not { } url)
+        {
+            status.Text = "No recently closed tabs to reopen.";
+            return;
+        }
+        if (tabs.TabCount >= MaxTabs)
+        {
+            status.Text = "Preview limit: 12 tabs. Close a tab to reopen another.";
+            return;
+        }
+        closedTabs.Pop();
+        _ = AddTab(url);
+    }
+
+    private void OpenFindBar()
+    {
+        if (ActiveCore is null) return;
+        findRow.Height = 34;
+        findBar.Visible = true;
+        findBox.Focus();
+        findBox.SelectAll();
+        ApplyFind();
+    }
+
+    private void CloseFindBar(bool focusPage)
+    {
+        if (!findBar.Visible) return;
+        findBar.Visible = false;
+        findRow.Height = 0;
+        StopFind();
+        findStatus.Text = "";
+        if (focusPage) ActiveView?.Focus();
+    }
+
+    private void StopFind()
+    {
+        findRequest++;
+        findActive = false;
+        try { ActiveCore?.Find.Stop(); }
+        catch (Exception ex) when (ex is COMException or ObjectDisposedException or InvalidOperationException) { }
+    }
+
+    private void ApplyFind()
+    {
+        if (!findBar.Visible || ActiveCore is not { } core) return;
+        if (BrowserFeatures.NormalizeFindQuery(findBox.Text) is not { } term)
+        {
+            StopFind();
+            findStatus.Text = "";
+            return;
+        }
+        _ = StartFindAsync(core, term);
+    }
+
+    private async Task StartFindAsync(CoreWebView2 core, string term)
+    {
+        var request = ++findRequest;
+        findActive = false;
+        try
+        {
+            if (environment is null) return;
+            var options = environment.CreateFindOptions();
+            options.FindTerm = term;
+            options.IsCaseSensitive = false;
+            options.ShouldHighlightAllMatches = true;
+            options.ShouldMatchWord = false;
+            options.SuppressDefaultFindDialog = true;
+            await core.Find.StartAsync(options);
+            if (request != findRequest || ActiveCore != core || !findBar.Visible) return;
+            findActive = true;
+            UpdateFindStatus();
+        }
+        catch (Exception ex) when (ex is COMException or ObjectDisposedException or InvalidOperationException)
+        {
+            if (request != findRequest || shuttingDown || IsDisposed) return;
+            findActive = false;
+            findStatus.Text = "Find is unavailable on this page.";
+        }
+    }
+
+    private void StepFind(int direction)
+    {
+        if (!findBar.Visible) return;
+        if (ActiveCore is not { } core || !findActive) { ApplyFind(); return; }
+        try
+        {
+            if (direction > 0) core.Find.FindNext();
+            else core.Find.FindPrevious();
+        }
+        catch (Exception ex) when (ex is COMException or ObjectDisposedException or InvalidOperationException)
+        {
+            findActive = false;
+            findStatus.Text = "Find session ended. Type to search again.";
+        }
+    }
+
+    private void UpdateFindStatus()
+    {
+        if (!findBar.Visible || ActiveCore is not { } core) return;
+        if (!findActive) { findStatus.Text = ""; return; }
+        findStatus.Text = BrowserFeatures.FindStatus(core.Find.MatchCount, core.Find.ActiveMatchIndex);
     }
 
     private void ClosePage(TabPage page)
@@ -351,7 +494,8 @@ internal sealed class BrowserWindow : Form
         key == (Keys.Control | Keys.Shift | Keys.Tab) || key == (Keys.Alt | Keys.Left) ||
         key == (Keys.Alt | Keys.Right) || key == Keys.F5 || key == Keys.F6 ||
         key == (Keys.Control | Keys.D) || key == (Keys.Control | Keys.Oemplus) || key == (Keys.Control | Keys.Add) ||
-        key == (Keys.Control | Keys.OemMinus) || key == (Keys.Control | Keys.Subtract) || key == (Keys.Control | Keys.D0);
+        key == (Keys.Control | Keys.OemMinus) || key == (Keys.Control | Keys.Subtract) || key == (Keys.Control | Keys.D0) ||
+        key == (Keys.Control | Keys.F) || key == Keys.F3 || key == (Keys.Control | Keys.Shift | Keys.T);
 
     private void HandleShortcut(Keys key)
     {
@@ -360,6 +504,9 @@ internal sealed class BrowserWindow : Form
             case Keys.F6:
             case Keys.Control | Keys.L: address.Focus(); address.SelectAll(); break;
             case Keys.Control | Keys.D: AddBookmark(); break;
+            case Keys.Control | Keys.F: OpenFindBar(); break;
+            case Keys.F3: StepFind(1); break;
+            case Keys.Control | Keys.Shift | Keys.T: ReopenClosedTab(); break;
             case Keys.Control | Keys.Oemplus:
             case Keys.Control | Keys.Add: Zoom(1); break;
             case Keys.Control | Keys.OemMinus:
@@ -395,6 +542,6 @@ small{font-size:.9rem}
 a{display:inline-block;padding:.8rem 1.6rem;background:#146e78;color:white;border-radius:8px;font-weight:600;text-decoration:none;margin:.3rem 0 1.1rem}
 a:focus-visible{outline:3px solid currentColor;outline-offset:4px}
 @media(prefers-color-scheme:dark){body{background:#14272d;color:#e6f6f6}.mark{background:#75c7cc}}
-</style></head><body><main><div class="mark" aria-hidden="true"></div><h1>Bubble</h1><p>Explore the web. Type a website or search in the address bar above.</p><a href="https://chatgpt.com/">Open ChatGPT</a><br><small>Ctrl+L: address bar · Ctrl+T: new tab · Ctrl+D: bookmark</small></main></body></html>
+</style></head><body><main><div class="mark" aria-hidden="true"></div><h1>Bubble</h1><p>Explore the web. Type a website or search in the address bar above.</p><a href="https://chatgpt.com/">Open ChatGPT</a><br><small>Ctrl+L: address bar · Ctrl+T: new tab · Ctrl+D: bookmark · Ctrl+F: find</small></main></body></html>
 """;
 }
