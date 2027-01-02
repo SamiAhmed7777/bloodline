@@ -1,0 +1,100 @@
+namespace bubble_native
+
+// Pure application policy: no renderer, OS hooks, process spawning, or extension
+// execution. The host must supply fresh, trusted observations and recheck them
+// before applying an asynchronous engine command.
+@derive(Copy, Eq, Show)
+pub enum Activity { Unknown, Quiet, Protected }
+
+@derive(Copy, Eq, Show)
+pub enum MemoryAction { KeepNormal, LowerTarget, RequestSuspend }
+
+@derive(Copy, Eq, Show)
+pub struct TabObservation {
+    pub selected: bool = false
+    pub activity: Activity = .Unknown
+    pub idle_seconds: u64 = 0
+    pub memory_saver: bool = true
+    pub auto_suspend: bool = false
+}
+
+// No destructive discard. Protected includes audio, capture, downloads,
+// unsaved editing, pinned tabs and extension activity. Unknown fails safe.
+// Lowering target is conservative and suspend is separately opt-in.
+pub fn memory_action(t: TabObservation) -> MemoryAction {
+    if !t.memory_saver || t.selected || t.activity != .Quiet { return .KeepNormal }
+    if t.idle_seconds >= 600 && t.auto_suspend { return .RequestSuspend }
+    if t.idle_seconds >= 30 { return .LowerTarget }
+    .KeepNormal
+}
+
+// A command computed before a tab switch or activity change is stale.
+// Native host increments generation on activation, navigation, activity
+// changes, or settings changes and validates again on completion.
+pub fn current_action(command_generation: u64, observed_generation: u64, requested: MemoryAction, observed: TabObservation) -> MemoryAction {
+    if command_generation != observed_generation { return .KeepNormal }
+    let live = memory_action(observed)
+    if live != requested { return .KeepNormal }
+    live
+}
+
+@derive(Copy, Eq, Show)
+pub enum ExtensionSource { LocalUnpacked, Store }
+
+@derive(Copy, Eq, Show)
+pub enum EngineExtensionSupport { None, Unpacked, VerifiedStore }
+
+@derive(Copy, Eq, Show)
+pub enum ExtensionDecision { Unsupported, NeedsReview, EligibleForEngine }
+
+@derive(Copy, Eq, Show)
+pub struct ExtensionCandidate {
+    pub source: ExtensionSource = .LocalUnpacked
+    pub engine: EngineExtensionSupport = .None
+    pub manifest_version: u8 = 0
+    pub manifest_valid: bool = false
+    pub permissions_reviewed: bool = false
+    pub user_confirmed: bool = false
+    pub exact_content_reviewed: bool = false
+}
+
+// Eligibility is not installation. The adapter must verify the exact
+// manifest/content, publisher and permissions using the engine's supported
+// mechanisms; no automatic installation, store bypass or privilege grant.
+pub fn extension_decision(e: ExtensionCandidate) -> ExtensionDecision {
+    if !e.manifest_valid || e.manifest_version != 3 || e.engine == .None { return .Unsupported }
+    if e.source == .Store && e.engine != .VerifiedStore { return .Unsupported }
+    if !e.permissions_reviewed || !e.user_confirmed || !e.exact_content_reviewed { return .NeedsReview }
+    .EligibleForEngine
+}
+
+test "active and unknown tabs keep their normal target" {
+    assert memory_action(TabObservation { selected: true, activity: .Quiet, idle_seconds: 1000, auto_suspend: true }) == .KeepNormal
+    assert memory_action(TabObservation { activity: .Unknown, idle_seconds: 1000, auto_suspend: true }) == .KeepNormal
+    assert memory_action(TabObservation { activity: .Protected, idle_seconds: 1000, auto_suspend: true }) == .KeepNormal
+}
+test "background quiet tab targets are bounded by time and preferences" {
+    assert memory_action(TabObservation { activity: .Quiet, idle_seconds: 29 }) == .KeepNormal
+    assert memory_action(TabObservation { activity: .Quiet, idle_seconds: 30 }) == .LowerTarget
+    assert memory_action(TabObservation { activity: .Quiet, idle_seconds: 600 }) == .LowerTarget
+    assert memory_action(TabObservation { activity: .Quiet, idle_seconds: 599, auto_suspend: true }) == .LowerTarget
+    assert memory_action(TabObservation { activity: .Quiet, idle_seconds: 600, auto_suspend: true }) == .RequestSuspend
+    assert memory_action(TabObservation { activity: .Quiet, idle_seconds: 1000, memory_saver: false, auto_suspend: true }) == .KeepNormal
+}
+test "stale suspension decisions never apply to reactivated or protected tabs" {
+    let t = TabObservation { activity: .Quiet, idle_seconds: 601, auto_suspend: true }
+    assert current_action(5, 5, .RequestSuspend, t) == .RequestSuspend
+    assert current_action(5, 6, .RequestSuspend, t) == .KeepNormal
+    assert current_action(5, 5, .RequestSuspend, TabObservation { selected: true, activity: .Quiet, idle_seconds: 601, auto_suspend: true }) == .KeepNormal
+    assert current_action(5, 5, .RequestSuspend, TabObservation { activity: .Protected, idle_seconds: 601, auto_suspend: true }) == .KeepNormal
+}
+test "unknown extension engines and unsupported store installations fail closed" {
+    assert extension_decision(ExtensionCandidate {}) == .Unsupported
+    assert extension_decision(ExtensionCandidate { engine: .Unpacked, source: .Store, manifest_version: 3, manifest_valid: true, permissions_reviewed: true, user_confirmed: true, exact_content_reviewed: true }) == .Unsupported
+    assert extension_decision(ExtensionCandidate { engine: .Unpacked, manifest_version: 2, manifest_valid: true }) == .Unsupported
+}
+test "local manifest v3 extension needs exact content and explicit permission consent" {
+    assert extension_decision(ExtensionCandidate { engine: .Unpacked, manifest_version: 3, manifest_valid: true }) == .NeedsReview
+    assert extension_decision(ExtensionCandidate { engine: .Unpacked, manifest_version: 3, manifest_valid: true, permissions_reviewed: true, user_confirmed: true }) == .NeedsReview
+    assert extension_decision(ExtensionCandidate { engine: .Unpacked, manifest_version: 3, manifest_valid: true, permissions_reviewed: true, user_confirmed: true, exact_content_reviewed: true }) == .EligibleForEngine
+}
