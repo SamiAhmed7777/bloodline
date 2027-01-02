@@ -16,6 +16,18 @@ Sami observed Bubble 0.1.0 at approximately 412 MB and Firefox at 2.5 GB; tab co
 
 Use the same computer, engine versions/OS, screen scaling, local fixtures and URLs; restart browsers with clean separate profiles. Measure startup/idle at 60s, 1/5/10 identical tabs, after 10 minutes idle, reactivation, and 1/3 benign test extensions. Include all associated Chromium/Firefox processes; record per-process and aggregate private working-set/commit (do not sum shared working set indiscriminately), responsiveness, CPU, and tab-state preservation. Repeat at least three times and report median and range. Compare native Bubble to exact preview baseline as well as Firefox with equivalent settings. Aim for <= baseline for the same workload; do not promise a fixed memory figure, especially with extensions.
 
+## Find and reopen policy (0.1.3)
+
+`lib.blood` now carries the pure policy for the two daily-browser controls the Windows preview added in 0.1.3, so the rules exist in Blood rather than only in C#:
+
+- `find_query(trimmed_len)` — a query is searchable only when something survives dropping control characters and trimming; the host caps it at `MAX_FIND_LENGTH` (128).
+- `find_position(match_count, active_index)` — the 1-based counter shown in the find bar, clamped into the match count; 0 means "No matches".
+- `closed_page_recordable(ClosedPageCandidate)` — only plain web URLs the user closed themselves (`user_initiated`), without credentials, control characters, and within `MAX_URL_LENGTH` (4096) may be recorded for reopen.
+- `closed_stack_after_push(count)` — the in-memory closed-tab stack saturates at `CLOSED_TAB_CAPACITY` (10).
+- `reopen_action(stack_len)` — an empty stack means nothing to reopen.
+
+These are policy functions only: no find session, tab restore, or engine call is wired in the native package, and the C# preview does not call Blood. The Blood VM tests cover the same cases as the C# `BrowserFeatures` assertions.
+
 ## Status
 
 Pure policy test candidate only. No COM binding, rendered page, extension loading or RAM improvement has been demonstrated by the Blood code. CI runs check/lint and VM policy tests; native Windows host and real extension/memory acceptance are independent gates. Test without private data or real credentials.

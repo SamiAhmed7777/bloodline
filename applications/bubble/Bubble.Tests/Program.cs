@@ -110,3 +110,35 @@ try
 }
 finally { Directory.Delete(favoriteDir, recursive: true); }
 Console.WriteLine("Daily browser feature checks passed (popup policy, connection label, zoom, explicit bookmarks and storage recovery).");
+
+if (BrowserFeatures.NormalizeFindQuery(null) is not null ||
+    BrowserFeatures.NormalizeFindQuery("   ") is not null ||
+    BrowserFeatures.NormalizeFindQuery("\t\r\n") is not null ||
+    BrowserFeatures.NormalizeFindQuery("  a\u0001b  ") != "ab" ||
+    BrowserFeatures.NormalizeFindQuery(new string('x', 300))?.Length != BrowserFeatures.MaxFindLength ||
+    BrowserFeatures.NormalizeFindQuery("  hello world  ") != "hello world")
+    throw new Exception("Incorrect find query normalization.");
+if (BrowserFeatures.FindStatus(0, -1) != "No matches" ||
+    BrowserFeatures.FindStatus(0, 0) != "No matches" ||
+    BrowserFeatures.FindStatus(1, 1) != "1 of 1" ||
+    BrowserFeatures.FindStatus(12, 3) != "3 of 12" ||
+    BrowserFeatures.FindStatus(12, 0) != "1 of 12" ||
+    BrowserFeatures.FindStatus(12, 99) != "12 of 12")
+    throw new Exception("Incorrect find status text.");
+var closed = new ClosedTabStack();
+if (closed.Pop() is not null || closed.Push("javascript:alert(1)") || closed.Push("file:///c:/x") ||
+    closed.Push("https://user:pass@example.com/") || closed.Count != 0)
+    throw new Exception("Unsafe closed tab accepted.");
+if (!closed.Push("https://example.com/a") || !closed.Push("https://example.com/b") || closed.Count != 2 ||
+    closed.Pop() != "https://example.com/b" || closed.Pop() != "https://example.com/a" || closed.Pop() is not null)
+    throw new Exception("Closed tab stack order failed.");
+for (var i = 0; i < ClosedTabStack.Capacity + 3; i++) closed.Push($"https://example.com/{i}");
+if (closed.Count != ClosedTabStack.Capacity || closed.Pop() != $"https://example.com/{ClosedTabStack.Capacity + 2}")
+    throw new Exception("Closed tab stack bound failed.");
+var keepStack = new ClosedTabStack();
+keepStack.Push("https://example.com/keep");
+if (keepStack.Peek() != "https://example.com/keep" || keepStack.Count != 1 || keepStack.Peek() != "https://example.com/keep")
+    throw new Exception("Closed tab peek changed the stack.");
+keepStack.Clear();
+if (keepStack.Count != 0 || keepStack.Peek() is not null || keepStack.Pop() is not null) throw new Exception("Closed tab stack did not clear.");
+Console.WriteLine("Find and reopen checks passed (query normalization, match status, bounded in-memory closed-tab stack).");

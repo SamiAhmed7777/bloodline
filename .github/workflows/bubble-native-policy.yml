@@ -5,6 +5,11 @@ on:
     paths:
       - 'applications/bubble/native/**'
       - '.github/workflows/bubble-native-policy.yml'
+  pull_request:
+    branches: [feat/bubble-daily-browser]
+    paths:
+      - 'applications/bubble/native/**'
+      - '.github/workflows/bubble-native-policy.yml'
 permissions:
   contents: read
 jobs:

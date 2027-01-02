@@ -68,6 +68,66 @@ pub fn extension_decision(e: ExtensionCandidate) -> ExtensionDecision {
     .EligibleForEngine
 }
 
+pub const MAX_FIND_LENGTH: u64 = 128
+pub const CLOSED_TAB_CAPACITY: u64 = 10
+pub const MAX_URL_LENGTH: u64 = 4096
+
+@derive(Copy, Eq, Show)
+pub enum FindQuery { Empty, Searchable }
+
+// A find query is searchable only when something survives dropping control
+// characters and trimming. The host caps it at MAX_FIND_LENGTH before use and
+// the engine call stays scoped to the current document.
+pub fn find_query(trimmed_len: u64) -> FindQuery {
+    if trimmed_len == 0 { return .Empty }
+    .Searchable
+}
+
+// The find bar reads "N of M" with a 1-based position clamped into the match
+// count; zero means the bar shows "No matches".
+pub fn find_position(match_count: u64, active_index: u64) -> u64 {
+    if match_count == 0 { return 0 }
+    if active_index == 0 { return 1 }
+    if active_index > match_count { return match_count }
+    active_index
+}
+
+@derive(Copy, Eq, Show)
+pub enum PageScheme { Web, Local, Script, Other }
+
+@derive(Copy, Eq, Show)
+pub enum ClosedPage { Recorded, Rejected }
+
+@derive(Copy, Eq, Show)
+pub struct ClosedPageCandidate {
+    pub scheme: PageScheme = .Other
+    pub user_initiated: bool = false
+    pub has_credentials: bool = false
+    pub has_control: bool = false
+    pub length: u64 = 0
+}
+
+// Only pages the user closed themselves, with an ordinary web URL, may be
+// recorded for reopen. The stack is in memory only and drops the oldest entry
+// once it holds CLOSED_TAB_CAPACITY pages.
+pub fn closed_page_recordable(c: ClosedPageCandidate) -> ClosedPage {
+    if !c.user_initiated || c.scheme != .Web || c.has_credentials || c.has_control || c.length == 0 || c.length > MAX_URL_LENGTH { return .Rejected }
+    .Recorded
+}
+
+pub fn closed_stack_after_push(count: u64) -> u64 {
+    if count >= CLOSED_TAB_CAPACITY { return CLOSED_TAB_CAPACITY }
+    count + 1
+}
+
+@derive(Copy, Eq, Show)
+pub enum ReopenAction { NothingToReopen, ReopenMostRecent }
+
+pub fn reopen_action(stack_len: u64) -> ReopenAction {
+    if stack_len == 0 { return .NothingToReopen }
+    .ReopenMostRecent
+}
+
 test "active and unknown tabs keep their normal target" {
     assert memory_action(TabObservation { selected: true, activity: .Quiet, idle_seconds: 1000, auto_suspend: true }) == .KeepNormal
     assert memory_action(TabObservation { activity: .Unknown, idle_seconds: 1000, auto_suspend: true }) == .KeepNormal
@@ -97,4 +157,34 @@ test "local manifest v3 extension needs exact content and explicit permission co
     assert extension_decision(ExtensionCandidate { engine: .Unpacked, manifest_version: 3, manifest_valid: true }) == .NeedsReview
     assert extension_decision(ExtensionCandidate { engine: .Unpacked, manifest_version: 3, manifest_valid: true, permissions_reviewed: true, user_confirmed: true }) == .NeedsReview
     assert extension_decision(ExtensionCandidate { engine: .Unpacked, manifest_version: 3, manifest_valid: true, permissions_reviewed: true, user_confirmed: true, exact_content_reviewed: true }) == .EligibleForEngine
+}
+test "empty find queries are not searchable" {
+    assert find_query(0) == .Empty
+    assert find_query(1) == .Searchable
+    assert find_query(MAX_FIND_LENGTH) == .Searchable
+}
+test "find counter stays inside the match count" {
+    assert find_position(0, 0) == 0
+    assert find_position(1, 0) == 1
+    assert find_position(12, 3) == 3
+    assert find_position(12, 0) == 1
+    assert find_position(12, 99) == 12
+}
+test "only plain web pages the user closed may be reopened" {
+    assert closed_page_recordable(ClosedPageCandidate { scheme: .Web, user_initiated: true, length: 24 }) == .Recorded
+    assert closed_page_recordable(ClosedPageCandidate { scheme: .Web, length: 24 }) == .Rejected
+    assert closed_page_recordable(ClosedPageCandidate { scheme: .Script, user_initiated: true, length: 24 }) == .Rejected
+    assert closed_page_recordable(ClosedPageCandidate { scheme: .Local, user_initiated: true, length: 24 }) == .Rejected
+    assert closed_page_recordable(ClosedPageCandidate { scheme: .Web, user_initiated: true, has_credentials: true, length: 24 }) == .Rejected
+    assert closed_page_recordable(ClosedPageCandidate { scheme: .Web, user_initiated: true, has_control: true, length: 24 }) == .Rejected
+    assert closed_page_recordable(ClosedPageCandidate { scheme: .Web, user_initiated: true, length: 0 }) == .Rejected
+    assert closed_page_recordable(ClosedPageCandidate { scheme: .Web, user_initiated: true, length: MAX_URL_LENGTH + 1 }) == .Rejected
+}
+test "closed tab stack is bounded and empty means nothing to reopen" {
+    assert closed_stack_after_push(0) == 1
+    assert closed_stack_after_push(9) == CLOSED_TAB_CAPACITY
+    assert closed_stack_after_push(10) == CLOSED_TAB_CAPACITY
+    assert closed_stack_after_push(50) == CLOSED_TAB_CAPACITY
+    assert reopen_action(0) == .NothingToReopen
+    assert reopen_action(1) == .ReopenMostRecent
 }
